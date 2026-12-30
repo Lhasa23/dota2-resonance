@@ -285,7 +285,7 @@ function paintDemoScene(
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
-  // The clock sits fully inside the default ROI (x 43%–57%, y 0–5%).
+  // The clock sits fully inside the default ROI (x 45.5%–54.5%, y 0–5%).
   ctx.fillStyle = '#fff8e9';
   ctx.font = '700 36px Rajdhani, Arial, sans-serif';
   ctx.textAlign = 'center';
