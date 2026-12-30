@@ -31,6 +31,15 @@ function getDemoStartSeconds(): number {
   return DEMO_START_SECONDS;
 }
 
+function getDemoPregameSeconds(): number {
+  if (typeof window === 'undefined') return 0;
+  const raw = new URLSearchParams(window.location.search).get('pregame');
+  if (!raw) return 0;
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value <= 0) return 0;
+  return Math.min(30, Math.floor(value));
+}
+
 export default function App() {
   const [restored] = useState(loadState);
   const [rules, setRules] = useState<TimerRule[]>(restored.rules);
@@ -47,6 +56,7 @@ export default function App() {
   const [captureBusy, setCaptureBusy] = useState(false);
   const [permission, setPermission] = useState<PermissionState>(getPermission);
   const [demoStartSeconds] = useState(getDemoStartSeconds);
+  const [demoPregameSeconds] = useState(getDemoPregameSeconds);
   const firedKeys = useRef<Set<string>>(new Set());
 
   useEffect(() => {
@@ -365,6 +375,7 @@ export default function App() {
           mode={sessionMode}
           initialStream={captureStream}
           demoStartSeconds={demoStartSeconds}
+          demoPregameSeconds={demoPregameSeconds}
           rules={rules}
           settings={settings}
           clockSeconds={clockSeconds}

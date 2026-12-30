@@ -13,6 +13,7 @@ export interface DemoStreamHandle {
 export function createDemoStream(
   video: HTMLVideoElement,
   startSeconds: number,
+  pregameSeconds = 0,
 ): DemoStreamHandle {
   const canvas = document.createElement('canvas');
   canvas.width = 1280;
@@ -27,7 +28,11 @@ export function createDemoStream(
   const draw = (now: number) => {
     if (stopped) return;
     const elapsed = (now - startAt) / 1000;
-    const seconds = startSeconds + Math.floor(elapsed);
+    const countdown = Math.max(0, Math.floor(pregameSeconds));
+    const seconds =
+      countdown > 0 && elapsed < countdown
+        ? Math.ceil(countdown - elapsed)
+        : startSeconds + Math.floor(elapsed - countdown);
     paintDemoScene(ctx, canvas, seconds, elapsed);
     frame = requestAnimationFrame(draw);
   };

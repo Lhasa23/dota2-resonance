@@ -37,6 +37,7 @@ export function Dashboard({
   mode,
   initialStream,
   demoStartSeconds,
+  demoPregameSeconds,
   rules,
   settings,
   clockSeconds,
@@ -56,6 +57,7 @@ export function Dashboard({
   mode: SessionMode;
   initialStream: MediaStream | null;
   demoStartSeconds: number;
+  demoPregameSeconds: number;
   rules: TimerRule[];
   settings: AlertSettings;
   clockSeconds: number | null;
@@ -144,7 +146,7 @@ export function Dashboard({
         try {
           const listener = attachReady();
           markReady = listener;
-          demo = createDemoStream(video, demoStartSeconds);
+          demo = createDemoStream(video, demoStartSeconds, demoPregameSeconds);
           if (video.readyState >= 1) listener();
         } catch (error) {
           console.error('[resonance] demo setup failed', error);
@@ -170,7 +172,7 @@ export function Dashboard({
       video.pause();
       video.srcObject = null;
     };
-  }, [mode, initialStream, demoStartSeconds]);
+  }, [mode, initialStream, demoStartSeconds, demoPregameSeconds]);
 
   // Manual mode: game clock starts at 00:00 and advances from a monotonic base.
   useEffect(() => {
