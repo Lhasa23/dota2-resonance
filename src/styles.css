@@ -2947,6 +2947,13 @@ a {
   flex-direction: column;
   gap: 7px;
   min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.field legend {
+  padding: 0;
 }
 
 .field-label {

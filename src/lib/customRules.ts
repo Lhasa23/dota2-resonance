@@ -27,8 +27,7 @@ export interface CustomDraftValues {
 }
 
 export type CustomDraftValidation =
-  | { ok: true; values: CustomDraftValues }
-  | { ok: false; error: string };
+  { ok: true; values: CustomDraftValues } | { ok: false; error: string };
 
 export function formatCustomCadence(schedule: { start: number; repeat: number }): string {
   return schedule.repeat === 0
@@ -100,10 +99,7 @@ export function sanitizeCustomRule(value: unknown): TimerRule | null {
   if (typeof schedule.start !== 'number' || !Number.isFinite(schedule.start)) return null;
   if (typeof schedule.repeat !== 'number' || !Number.isFinite(schedule.repeat)) return null;
 
-  const start = Math.max(
-    0,
-    Math.min(MAX_GAME_CLOCK_SECONDS, Math.floor(schedule.start)),
-  );
+  const start = Math.max(0, Math.min(MAX_GAME_CLOCK_SECONDS, Math.floor(schedule.start)));
   const repeat = Math.max(0, Math.floor(schedule.repeat));
   if (repeat > 0 && repeat < CUSTOM_MIN_REPEAT_SECONDS) return null;
   if (repeat === 0 && start <= 0) return null;

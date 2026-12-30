@@ -256,11 +256,7 @@ export function useMiniPlayer({
       refs.nextCd.textContent = '--:--';
       refs.nextCd.style.color = '#f2bd6b';
       refs.nextTitle.textContent =
-        clockSeconds === null
-          ? '等待游戏时钟'
-          : allOff
-            ? '所有提醒均已关闭'
-            : '近期没有待触发提醒';
+        clockSeconds === null ? '等待游戏时钟' : allOff ? '所有提醒均已关闭' : '近期没有待触发提醒';
       refs.nextMeta.textContent = '';
     }
 
@@ -283,8 +279,7 @@ export function useMiniPlayer({
         left.append(dot, ` ${formatGameClock(alert.alertTime)} · ${alert.title}`);
         const right = doc.createElement('span');
         right.className = 'pip-row-right';
-        right.textContent =
-          alert.lead === 0 ? '现在' : `提前 ${alert.lead} 秒`;
+        right.textContent = alert.lead === 0 ? '现在' : `提前 ${alert.lead} 秒`;
         row.append(left, right);
         refs.list.appendChild(row);
       }

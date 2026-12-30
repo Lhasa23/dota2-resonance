@@ -72,8 +72,7 @@ export function SettingsDialog({
   onReset: () => void;
   onClose: () => void;
 }) {
-  let permissionNote =
-    '打开后会请求浏览器通知权限；只有页面不在前台时才会弹系统通知。';
+  let permissionNote = '打开后会请求浏览器通知权限；只有页面不在前台时才会弹系统通知。';
   let permissionTone: 'normal' | 'warning' = 'normal';
   if (permission === 'granted') {
     permissionNote = '已授权：切换到 Dota 2 后，浏览器会弹出系统通知。';
@@ -128,7 +127,8 @@ export function SettingsDialog({
               </span>
             </div>
             <p>
-              每个事件固定在触发前 20 秒与 10 秒各提醒一次；两个时间点只间隔 10 秒，因此 20 秒提醒不会拖到 10 秒提醒之后才出现。
+              每个事件固定在触发前 20 秒与 10 秒各提醒一次；两个时间点只间隔 10 秒，因此 20
+              秒提醒不会拖到 10 秒提醒之后才出现。
             </p>
           </div>
           <SettingRow

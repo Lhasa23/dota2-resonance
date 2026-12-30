@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import { ClockTracker } from '../lib/clockTracker';
 import {
   ensureOcrWorker,
+  type OcrProgress,
   readClockFromVideo,
   setOcrProgressListener,
-  type OcrProgress,
 } from '../lib/ocr';
 import type { ClockStatus, Roi } from '../types';
 
@@ -150,12 +150,7 @@ export function useOcrClock({
           );
         }
 
-        const reading = await readClockFromVideo(
-          video,
-          roiRef.current,
-          cropCanvas,
-          outCanvas,
-        );
+        const reading = await readClockFromVideo(video, roiRef.current, cropCanvas, outCanvas);
         if (cancelled) return;
 
         if (!reading) {

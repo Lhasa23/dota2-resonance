@@ -84,8 +84,14 @@ describe('validateCustomDraft', () => {
     [{ startInput: 'abc' }, '首次触发时间无效'],
     [{ startInput: '00:00', repeatMode: 'once' as const }, '单次事件需要晚于 00:00'],
     [{ startInput: '24:00:00' }, '首次触发时间不能超过 23:59:59'],
-    [{ startInput: '10:00', repeatMode: 'repeat' as const, intervalInput: '00:05' }, '重复间隔至少为 10 秒'],
-    [{ startInput: '10:00', repeatMode: 'repeat' as const, intervalInput: 'abc' }, '重复间隔至少为 10 秒'],
+    [
+      { startInput: '10:00', repeatMode: 'repeat' as const, intervalInput: '00:05' },
+      '重复间隔至少为 10 秒',
+    ],
+    [
+      { startInput: '10:00', repeatMode: 'repeat' as const, intervalInput: 'abc' },
+      '重复间隔至少为 10 秒',
+    ],
   ])('rejects invalid draft %o', (patch, expectedError) => {
     const result = validateCustomDraft({ ...draft, ...patch });
     expect(result.ok).toBe(false);

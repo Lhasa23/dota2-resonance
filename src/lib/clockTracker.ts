@@ -3,12 +3,7 @@ export type ClockPhase = 'idle' | 'acquiring' | 'pregame' | 'locked';
 export type ClockRejectReason = 'backward' | 'jump' | 'invalid' | 'low-confidence';
 
 export type ClockPushReason =
-  | 'acquiring'
-  | 'countdown'
-  | 'started'
-  | 'accepted'
-  | 'rejected'
-  | 'ignored';
+  'acquiring' | 'countdown' | 'started' | 'accepted' | 'rejected' | 'ignored';
 
 export interface ClockPushResult {
   /** True only when `seconds` should be published as the game clock. */
@@ -80,9 +75,7 @@ export class ClockTracker {
 
   reset(seconds: number | null = null, at = 0): void {
     const seeded =
-      seconds !== null && Number.isFinite(seconds) && seconds >= 0
-        ? Math.floor(seconds)
-        : null;
+      seconds !== null && Number.isFinite(seconds) && seconds >= 0 ? Math.floor(seconds) : null;
     this.phase = seeded === null ? 'idle' : 'locked';
     this.current = seeded;
     this.lastAcceptedAt = at;
@@ -152,11 +145,7 @@ export class ClockTracker {
     this.pregameCandidate = null;
   }
 
-  private enterPregame(
-    seconds: number,
-    at: number,
-    previous: number | null,
-  ): ClockPushResult {
+  private enterPregame(seconds: number, at: number, previous: number | null): ClockPushResult {
     this.phase = 'pregame';
     this.current = null;
     this.lastSample = { seconds, at };
@@ -281,10 +270,7 @@ export class ClockTracker {
 
     // A rise next to zero is the real horn. Preserve the pending reset flag so
     // the first locked value after acquisition clears the previous match's keys.
-    if (
-      last.seconds <= HORN_WINDOW_SECONDS &&
-      next <= HORN_MAX_FIRST_RISE
-    ) {
+    if (last.seconds <= HORN_WINDOW_SECONDS && next <= HORN_MAX_FIRST_RISE) {
       this.matchStartPending = true;
       this.pregameRiseSamples = [];
       this.beginAcquire(next, now);
@@ -325,11 +311,7 @@ export class ClockTracker {
     };
   }
 
-  private pushLocked(
-    next: number,
-    now: number,
-    slackSeconds: number,
-  ): ClockPushResult {
+  private pushLocked(next: number, now: number, slackSeconds: number): ClockPushResult {
     const previous = this.current;
     if (previous === null) {
       this.beginAcquire(next, now);
@@ -343,15 +325,10 @@ export class ClockTracker {
     }
 
     if (next < previous) {
-      if (
-        previous >= NEW_MATCH_MIN_PREVIOUS_SECONDS &&
-        next <= COUNTDOWN_MAX_SECONDS
-      ) {
+      if (previous >= NEW_MATCH_MIN_PREVIOUS_SECONDS && next <= COUNTDOWN_MAX_SECONDS) {
         const candidate = this.pregameCandidate;
         const confirmed =
-          candidate !== null &&
-          now - candidate.at <= 3000 &&
-          next <= candidate.seconds + 1;
+          candidate !== null && now - candidate.at <= 3000 && next <= candidate.seconds + 1;
         if (confirmed) {
           return this.enterPregame(next, now, previous);
         }

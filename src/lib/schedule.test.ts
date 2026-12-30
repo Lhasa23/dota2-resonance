@@ -1,12 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BUILTIN_RULES, DEFAULT_ALERT_SETTINGS, LEAD_TIMES } from '../data/rules';
 import type { AlertInstance, TimerRule } from '../types';
-import {
-  DEMO_START_SECONDS,
-  dueAlerts,
-  eventTimesBetween,
-  upcomingAlerts,
-} from './schedule';
+import { DEMO_START_SECONDS, dueAlerts, eventTimesBetween, upcomingAlerts } from './schedule';
 
 const rules = BUILTIN_RULES;
 const options = { alertAtEvent: false, leadTimes: LEAD_TIMES };
@@ -45,9 +40,9 @@ describe('eventTimesBetween', () => {
 
   it('handles one-shot and periodic custom rules', () => {
     expect(eventTimesBetween(custom({}), 0, 500)).toEqual([75]);
-    expect(eventTimesBetween(custom({ schedule: { start: 75, repeat: 90, offsets: [0] } }), 0, 400)).toEqual([
-      75, 165, 255, 345,
-    ]);
+    expect(
+      eventTimesBetween(custom({ schedule: { start: 75, repeat: 90, offsets: [0] } }), 0, 400),
+    ).toEqual([75, 165, 255, 345]);
   });
 });
 
@@ -111,9 +106,21 @@ describe('dueAlerts', () => {
   it('fires pull cues 20s and 10s before each :15 / :45 phase', () => {
     // Event at 0:15: the 20s cue would be at -0:05 and must not fire.
     expect(dueAlerts(rules, 0, options).map((a) => a.ruleId)).not.toContain('builtin-pull');
-    expect(dueAlerts(rules, 5, options).filter((a) => a.ruleId === 'builtin-pull').map((a) => a.lead)).toEqual([10]);
-    expect(dueAlerts(rules, 25, options).filter((a) => a.ruleId === 'builtin-pull').map((a) => a.lead)).toEqual([20]);
-    expect(dueAlerts(rules, 35, options).filter((a) => a.ruleId === 'builtin-pull').map((a) => a.lead)).toEqual([10]);
+    expect(
+      dueAlerts(rules, 5, options)
+        .filter((a) => a.ruleId === 'builtin-pull')
+        .map((a) => a.lead),
+    ).toEqual([10]);
+    expect(
+      dueAlerts(rules, 25, options)
+        .filter((a) => a.ruleId === 'builtin-pull')
+        .map((a) => a.lead),
+    ).toEqual([20]);
+    expect(
+      dueAlerts(rules, 35, options)
+        .filter((a) => a.ruleId === 'builtin-pull')
+        .map((a) => a.lead),
+    ).toEqual([10]);
     // Next minute's :15 pulls are cued at :55 and :05.
     expect(
       dueAlerts(rules, 55, options)
@@ -140,7 +147,9 @@ describe('dueAlerts', () => {
     const onlyPower = rules.map((rule) => ({ ...rule, enabled: rule.kind === 'power' }));
     expect(dueAlerts(onlyPower, 350, options).map((a) => a.ruleId)).toEqual(['builtin-power']);
     expect(dueAlerts(onlyPower, 360, options)).toEqual([]);
-    expect(dueAlerts(onlyPower, 360, { ...options, alertAtEvent: true }).map((a) => a.lead)).toEqual([0]);
+    expect(
+      dueAlerts(onlyPower, 360, { ...options, alertAtEvent: true }).map((a) => a.lead),
+    ).toEqual([0]);
   });
 
   it('respects one-shot and repeat rules', () => {
@@ -151,7 +160,9 @@ describe('dueAlerts', () => {
     expect(dueAlerts([oneShot], 75, options)).toEqual([]);
     expect(dueAlerts([oneShot], 76, options)).toEqual([]);
     const periodic = custom({ schedule: { start: 75, repeat: 60, offsets: [0] } });
-    expect(dueAlerts([periodic], 115, options).map((a) => [a.eventTime, a.lead])).toEqual([[135, 20]]);
+    expect(dueAlerts([periodic], 115, options).map((a) => [a.eventTime, a.lead])).toEqual([
+      [135, 20],
+    ]);
   });
 });
 
@@ -180,7 +191,12 @@ describe('upcomingAlerts', () => {
 
   it('uses the 05:30 demo start and produces a pull cue within five seconds', () => {
     const [next] = upcomingAlerts(rules, DEMO_START_SECONDS, { ...options, limit: 1 });
-    expect(next).toMatchObject({ ruleId: 'builtin-pull', alertTime: 335, eventTime: 345, lead: 10 });
+    expect(next).toMatchObject({
+      ruleId: 'builtin-pull',
+      alertTime: 335,
+      eventTime: 345,
+      lead: 10,
+    });
   });
 
   it('returns an empty list when every rule is disabled', () => {

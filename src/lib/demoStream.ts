@@ -149,7 +149,7 @@ function paintDemoScene(
   for (let i = 0; i < 76; i += 1) {
     const x = 86 + hash(i * 3.1 + 1) * (w - 172);
     const y = 104 + hash(i * 5.7 + 2) * (h - 160);
-    const laneDistance = Math.abs((x - y - (w - h) * 0.0) * 0.7071);
+    const laneDistance = Math.abs((x - y) * Math.SQRT1_2);
     const riverDistance = Math.abs((x + y - w * 0.9) * 0.46);
     if (laneDistance < 82 || riverDistance < 126) continue;
     const radius = 13 + hash(i * 8.3) * 24;
@@ -163,7 +163,15 @@ function paintDemoScene(
     ctx.fill();
     ctx.fillStyle = 'rgba(12, 16, 17, 0.34)';
     ctx.beginPath();
-    ctx.ellipse(x + radius * 0.24, y + radius * 0.56, radius * 0.96, radius * 0.42, 0, 0, Math.PI * 2);
+    ctx.ellipse(
+      x + radius * 0.24,
+      y + radius * 0.56,
+      radius * 0.96,
+      radius * 0.42,
+      0,
+      0,
+      Math.PI * 2,
+    );
     ctx.fill();
   }
 
@@ -205,7 +213,13 @@ function paintDemoScene(
     ctx.globalAlpha = 0.7;
     for (let j = 0; j < 3; j += 1) {
       ctx.beginPath();
-      ctx.arc(x + Math.cos(j * 2.1 + elapsed * 0.5) * 9, y + Math.sin(j * 2.1) * 7, 4, 0, Math.PI * 2);
+      ctx.arc(
+        x + Math.cos(j * 2.1 + elapsed * 0.5) * 9,
+        y + Math.sin(j * 2.1) * 7,
+        4,
+        0,
+        Math.PI * 2,
+      );
       ctx.fill();
     }
     ctx.globalAlpha = 1;

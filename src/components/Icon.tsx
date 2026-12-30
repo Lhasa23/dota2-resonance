@@ -5,13 +5,13 @@ import {
   Gem,
   Landmark,
   Layers,
+  type LucideIcon,
   Route,
   Shield,
   Skull,
   Sparkles,
   Star,
   Timer,
-  type LucideIcon,
 } from 'lucide-react';
 import type { IconKey } from '../types';
 

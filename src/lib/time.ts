@@ -42,8 +42,7 @@ export function parseClockText(input: string): number | null {
   // Prefer a digit-bounded token containing separators. Spaces around separators
   // are tolerated, but score digits before/after the clock stay separated, so
   // "12 05:36 7" reads as 05:36 rather than being glued into "1205:36".
-  const separated =
-    text.match(/(?<!\d)(\d{1,3})\s*[:;.\-]\s*(\d{2})(?:\s*[:;.\-]\s*(\d{2}))?(?!\d)/);
+  const separated = text.match(/(?<!\d)(\d{1,3})\s*[:;.-]\s*(\d{2})(?:\s*[:;.-]\s*(\d{2}))?(?!\d)/);
   if (separated) {
     if (separated[3] !== undefined) {
       const hours = Number(separated[1]);

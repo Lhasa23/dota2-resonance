@@ -1,8 +1,4 @@
-import {
-  BUILTIN_RULES,
-  DEFAULT_ALERT_SETTINGS,
-  mergeBuiltinState,
-} from '../data/rules';
+import { BUILTIN_RULES, DEFAULT_ALERT_SETTINGS, mergeBuiltinState } from '../data/rules';
 import type { AlertSettings, TimerRule } from '../types';
 import { sanitizeCustomRule } from './customRules';
 
@@ -64,14 +60,8 @@ export function loadState(): RestoredState {
     });
     const settings = isRecord(parsed.settings) ? parsed.settings : {};
     const restoredSettings: AlertSettings = {
-      sound:
-        typeof settings.sound === 'boolean'
-          ? settings.sound
-          : DEFAULT_ALERT_SETTINGS.sound,
-      voice:
-        typeof settings.voice === 'boolean'
-          ? settings.voice
-          : DEFAULT_ALERT_SETTINGS.voice,
+      sound: typeof settings.sound === 'boolean' ? settings.sound : DEFAULT_ALERT_SETTINGS.sound,
+      voice: typeof settings.voice === 'boolean' ? settings.voice : DEFAULT_ALERT_SETTINGS.voice,
       notifications:
         typeof settings.notifications === 'boolean'
           ? settings.notifications
@@ -82,7 +72,13 @@ export function loadState(): RestoredState {
           : DEFAULT_ALERT_SETTINGS.alertAtEvent,
     };
     return {
-      rules: [...mergeBuiltinState(fallback.rules.filter((r) => r.builtin), disabled), ...uniqueCustom],
+      rules: [
+        ...mergeBuiltinState(
+          fallback.rules.filter((r) => r.builtin),
+          disabled,
+        ),
+        ...uniqueCustom,
+      ],
       settings: restoredSettings,
     };
   } catch {

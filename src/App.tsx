@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Dashboard, type MiniStatus } from './components/Dashboard';
 import { ConfirmDialog } from './components/ConfirmDialog';
+import { Dashboard, type MiniStatus } from './components/Dashboard';
 import { Landing } from './components/Landing';
 import { RuleDialog } from './components/RuleDialog';
 import { SettingsDialog } from './components/SettingsDialog';
-import { ToastStack, type ToastItem } from './components/ToastStack';
+import { type ToastItem, ToastStack } from './components/ToastStack';
 import { DEFAULT_ALERT_SETTINGS, LEAD_TIMES } from './data/rules';
 import { useMiniPlayer } from './hooks/useMiniPlayer';
 import { playAlertChime, speakAlert, stopSpeech, unlockAudio } from './lib/audio';
@@ -12,7 +12,7 @@ import { ensureOcrWorker } from './lib/ocr';
 import { DEMO_START_SECONDS, dueAlerts } from './lib/schedule';
 import { loadState, saveState } from './lib/storage';
 import { formatGameClock, parseClockText } from './lib/time';
-import type { AlertInstance, AlertSettings, SessionMode, TimerRule } from './types';
+import type { AlertSettings, SessionMode, TimerRule } from './types';
 
 type PermissionState = NotificationPermission | 'unsupported';
 type RuleDialogState = { mode: 'add' } | { mode: 'edit'; rule: TimerRule } | null;
@@ -311,15 +311,12 @@ export default function App() {
     ) {
       try {
         const minRemaining = Math.min(...fresh.map((alert) => alert.remaining));
-        const leadLabel =
-          smallestLead === 0 ? '现在' : `${Math.max(0, minRemaining)} 秒后`;
+        const leadLabel = smallestLead === 0 ? '现在' : `${Math.max(0, minRemaining)} 秒后`;
         const title =
           fresh.length === 1
             ? `⏰ ${leadLabel} · ${fresh[0].title}`
             : `⏰ ${leadLabel} · ${fresh.map((alert) => alert.title).join(' / ')}`;
-        const body = fresh
-          .map((alert) => `${alert.title}：${alert.hint}`)
-          .join('\n');
+        const body = fresh.map((alert) => `${alert.title}：${alert.hint}`).join('\n');
         const notification = new Notification(title, {
           body,
           icon: '/favicon.svg',

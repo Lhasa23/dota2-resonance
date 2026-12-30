@@ -9,7 +9,14 @@ export function LogoMark({ size = 42 }: { size?: number }) {
       aria-hidden="true"
     >
       <defs>
-        <linearGradient id="brand-gold" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+        <linearGradient
+          id="brand-gold"
+          x1="8"
+          y1="6"
+          x2="56"
+          y2="58"
+          gradientUnits="userSpaceOnUse"
+        >
           <stop stopColor="#ffe9b5" />
           <stop offset="0.52" stopColor="#efb659" />
           <stop offset="1" stopColor="#b66d25" />
@@ -36,7 +43,12 @@ export function LogoMark({ size = 42 }: { size?: number }) {
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <path d="M32 4.8V9M55.2 17.7l-4.7 2.8M8.8 17.7l4.7 2.8" stroke="url(#brand-gold)" strokeWidth="2.2" strokeLinecap="round" />
+      <path
+        d="M32 4.8V9M55.2 17.7l-4.7 2.8M8.8 17.7l4.7 2.8"
+        stroke="url(#brand-gold)"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }

@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
 import { X } from 'lucide-react';
+import { useEffect } from 'react';
 import type { AlertInstance } from '../types';
 import { RuleIcon } from './Icon';
 
@@ -13,8 +13,7 @@ function Toast({ toast, onDismiss }: { toast: ToastItem; onDismiss: (key: string
     return () => window.clearTimeout(timer);
   }, [toast.key, toast.durationMs, onDismiss]);
 
-  const leadLabel =
-    toast.lead === 0 ? '事件时刻' : `提前 ${toast.lead} 秒提醒`;
+  const leadLabel = toast.lead === 0 ? '事件时刻' : `提前 ${toast.lead} 秒提醒`;
   const title =
     toast.lead === 0 ? `现在 · ${toast.title}` : `${toast.remaining} 秒后 · ${toast.title}`;
 

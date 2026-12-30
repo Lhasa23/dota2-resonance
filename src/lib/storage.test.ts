@@ -85,7 +85,11 @@ describe('loadState', () => {
         customRules: [
           customRule,
           { ...customRule, title: '重复项' },
-          { ...customRule, id: 'custom-bad-repeat', schedule: { start: 60, repeat: 5, offsets: [0] } },
+          {
+            ...customRule,
+            id: 'custom-bad-repeat',
+            schedule: { start: 60, repeat: 5, offsets: [0] },
+          },
         ],
         settings: DEFAULT_ALERT_SETTINGS,
       }),
@@ -103,7 +107,9 @@ describe('loadState', () => {
   ])('falls back to defaults for %s', (_name, raw) => {
     window.localStorage.setItem(KEY, raw);
     expect(loadState()).toEqual({
-      rules: expect.arrayContaining([expect.objectContaining({ id: 'builtin-stack', enabled: true })]),
+      rules: expect.arrayContaining([
+        expect.objectContaining({ id: 'builtin-stack', enabled: true }),
+      ]),
       settings: DEFAULT_ALERT_SETTINGS,
     });
     expect(loadState().rules).toHaveLength(BUILTIN_RULES.length);

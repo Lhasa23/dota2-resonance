@@ -1,10 +1,10 @@
 #!/usr/bin/env node
+import { spawn } from 'node:child_process';
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spawn } from 'node:child_process';
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.join(rootDir, 'dist');
@@ -83,7 +83,9 @@ async function resolveFile(pathname) {
 }
 
 if (!(await stat(path.join(distDir, 'index.html')).catch(() => null))) {
-  console.error('未找到 dist/index.html。请先执行 npm install 和 npm run build，或直接运行 start.bat。');
+  console.error(
+    '未找到 dist/index.html。请先执行 npm install 和 npm run build，或直接运行 start.bat。',
+  );
   process.exit(1);
 }
 

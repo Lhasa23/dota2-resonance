@@ -1,6 +1,6 @@
 import { MonitorUp, Radio, RotateCcw, Sparkles, Zap } from 'lucide-react';
-import type { AlertInstance, SessionMode } from '../types';
 import { formatCountdown, formatGameClock, gamePhaseLabel } from '../lib/time';
+import type { AlertInstance, SessionMode } from '../types';
 import { RuleIcon } from './Icon';
 
 function modeLabel(mode: SessionMode): string {

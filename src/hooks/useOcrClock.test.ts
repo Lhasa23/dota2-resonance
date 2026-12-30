@@ -1,8 +1,8 @@
 import { act, renderHook } from '@testing-library/react';
 import type { Worker } from 'tesseract.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ensureOcrWorker, readClockFromVideo } from '../lib/ocr';
 import type { OcrReading } from '../lib/ocr';
+import { ensureOcrWorker, readClockFromVideo } from '../lib/ocr';
 import { useOcrClock } from './useOcrClock';
 
 vi.mock('../lib/ocr', () => ({
@@ -48,9 +48,9 @@ afterEach(() => {
 
 describe('useOcrClock', () => {
   it('holds the scheduler silent through pre-game countdown, then starts on the horn', async () => {
-    const queue: Array<OcrReading | null> = [
-      90, 89, 88, 0, 0, 1, 2, 3, 4, 5, 6,
-    ].map((seconds) => reading(seconds));
+    const queue: Array<OcrReading | null> = [90, 89, 88, 0, 0, 1, 2, 3, 4, 5, 6].map((seconds) =>
+      reading(seconds),
+    );
     readMock.mockImplementation(async () => queue.shift() ?? null);
     const onReading = vi.fn();
     const onGameStart = vi.fn();
@@ -102,9 +102,7 @@ describe('useOcrClock', () => {
   it('reports missing clocks, keeps the last published value, and reacquires after resync', async () => {
     readMock.mockImplementation(async () => null);
     const onReading = vi.fn();
-    const { result } = renderHook(() =>
-      useOcrClock({ active: true, videoRef, roi, onReading }),
-    );
+    const { result } = renderHook(() => useOcrClock({ active: true, videoRef, roi, onReading }));
     await advance(1);
     await advance(250);
     await advance(250);
@@ -129,9 +127,7 @@ describe('useOcrClock', () => {
 
   it('does nothing while inactive', async () => {
     const onReading = vi.fn();
-    const { result } = renderHook(() =>
-      useOcrClock({ active: false, videoRef, roi, onReading }),
-    );
+    const { result } = renderHook(() => useOcrClock({ active: false, videoRef, roi, onReading }));
     await advance(1000);
     expect(result.current.status.phase).toBe('idle');
     expect(readMock).not.toHaveBeenCalled();

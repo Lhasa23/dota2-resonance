@@ -20,8 +20,6 @@ describe('App settings reset', () => {
 
     expect(screen.getByRole('switch', { name: '合成提示音：已开启' })).toBeInTheDocument();
     expect(screen.getByRole('switch', { name: '系统通知：已开启' })).toBeInTheDocument();
-    expect(
-      screen.getByRole('switch', { name: '事件时刻再提醒一次：已关闭' }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: '事件时刻再提醒一次：已关闭' })).toBeInTheDocument();
   });
 });

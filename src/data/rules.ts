@@ -1,4 +1,4 @@
-import type { AlertSettings, AccentKey, IconKey, TimerRule } from '../types';
+import type { AccentKey, AlertSettings, IconKey, TimerRule } from '../types';
 
 export const RULES_PATCH = '7.42a';
 export const LEAD_TIMES = [20, 10] as const;
@@ -109,8 +109,7 @@ export const BUILTIN_RULES: TimerRule[] = [
     kind: 'power',
     title: '强化神符',
     hint: '神符将在河道两处随机一侧出现，提前布控视野并规划路线。',
-    detail:
-      '标准模式中 6:00 出现第一枚强化神符，之后每 2 分钟刷新一次，在河道上下两处之一生成。',
+    detail: '标准模式中 6:00 出现第一枚强化神符，之后每 2 分钟刷新一次，在河道上下两处之一生成。',
     cadence: '每 2 分钟 · 6:00 起',
     enabled: true,
     schedule: { start: 360, repeat: 120, offsets: [0] },

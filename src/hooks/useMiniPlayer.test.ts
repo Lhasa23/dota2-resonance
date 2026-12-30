@@ -42,7 +42,11 @@ describe('useMiniPlayer async safety', () => {
     const requestWindow = vi.fn(() => pending.promise);
     installPip(requestWindow);
     const { result } = renderHook(() =>
-      useMiniPlayer({ clockSeconds: 100, rules: BUILTIN_RULES, settings: { sound: true, voice: true, notifications: true, alertAtEvent: false } }),
+      useMiniPlayer({
+        clockSeconds: 100,
+        rules: BUILTIN_RULES,
+        settings: { sound: true, voice: true, notifications: true, alertAtEvent: false },
+      }),
     );
 
     let first!: Promise<void>;
@@ -67,7 +71,11 @@ describe('useMiniPlayer async safety', () => {
     const requestWindow = vi.fn(() => pending.promise);
     installPip(requestWindow);
     const { result } = renderHook(() =>
-      useMiniPlayer({ clockSeconds: 100, rules: BUILTIN_RULES, settings: { sound: true, voice: true, notifications: true, alertAtEvent: false } }),
+      useMiniPlayer({
+        clockSeconds: 100,
+        rules: BUILTIN_RULES,
+        settings: { sound: true, voice: true, notifications: true, alertAtEvent: false },
+      }),
     );
 
     let opening!: Promise<void>;

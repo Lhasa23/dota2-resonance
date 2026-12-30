@@ -26,9 +26,7 @@ function resolveChromePath() {
   ].filter(Boolean);
   const found = candidates.find((candidate) => existsSync(candidate));
   if (!found) {
-    throw new Error(
-      '未找到可用的 Chrome/Edge。请通过 CHROME_PATH 指定浏览器可执行文件路径。',
-    );
+    throw new Error('未找到可用的 Chrome/Edge。请通过 CHROME_PATH 指定浏览器可执行文件路径。');
   }
   return found;
 }
@@ -119,7 +117,7 @@ async function newContext(viewport) {
     const originalFetch = window.fetch.bind(window);
     window.fetch = (...args) => {
       const raw = args[0];
-      const url = typeof raw === 'string' ? raw : raw?.url ?? '';
+      const url = typeof raw === 'string' ? raw : (raw?.url ?? '');
       if (
         url &&
         !url.startsWith(window.location.origin) &&
@@ -137,7 +135,7 @@ async function newContext(viewport) {
           if (seen.has(element)) return;
           seen.add(element);
           window.__toastLog.push({
-            text: element.innerText.replace(/\s+/g, ' ').trim(),
+            text: element.textContent.replace(/\s+/g, ' ').trim(),
             clock:
               document.querySelector('[data-testid="game-clock"]')?.textContent?.trim() ?? null,
           });
@@ -199,7 +197,10 @@ async function waitForClock(page, predicate, timeout = 45000, label = 'clock con
       { timeout },
     );
   } catch (error) {
-    const clock = await page.locator('[data-testid="game-clock"]').innerText().catch(() => 'n/a');
+    const clock = await page
+      .locator('[data-testid="game-clock"]')
+      .innerText()
+      .catch(() => 'n/a');
     const status = await page
       .locator('[data-testid="ocr-message"]')
       .innerText()
@@ -267,7 +268,10 @@ try {
       await page.getByRole('button', { name: /合成演示/ }).click();
       await page.waitForSelector('.dashboard-shell');
       await waitForClock(page, { source: '^05:(1\\d|2[0-4])$' }, 45000, 'demo clock lock');
-      assert.equal(await page.locator('[data-testid="ocr-message"]').innerText(), '已锁定 · 本地 OCR');
+      assert.equal(
+        await page.locator('[data-testid="ocr-message"]').innerText(),
+        '已锁定 · 本地 OCR',
+      );
       const upcoming = await page.locator('[data-testid="upcoming-list"]').innerText();
       assert.match(upcoming, /拉野控兵线/);
       assert.match(upcoming, /强化神符/);
@@ -281,9 +285,13 @@ try {
       const pipSupported = await page.evaluate(() => 'documentPictureInPicture' in window);
       if (pipSupported) {
         await page.getByRole('button', { name: '打开置顶小窗' }).click();
-        await page.waitForFunction(() => Boolean(window.documentPictureInPicture?.window), undefined, {
-          timeout: 10000,
-        });
+        await page.waitForFunction(
+          () => Boolean(window.documentPictureInPicture?.window),
+          undefined,
+          {
+            timeout: 10000,
+          },
+        );
         const pip = await page.evaluate(() => {
           const win = window.documentPictureInPicture.window;
           const doc = win.document;
@@ -306,9 +314,7 @@ try {
       const firstEntries = await toastHistory(page);
       const firstBatch = toastTexts(firstEntries);
       assert.ok(
-        firstBatch.some(
-          (text) => text.includes('提前 20 秒提醒') && text.includes('拉野控兵线'),
-        ),
+        firstBatch.some((text) => text.includes('提前 20 秒提醒') && text.includes('拉野控兵线')),
         'missing 05:25 pull 20s cue',
       );
       assert.ok(
@@ -318,17 +324,14 @@ try {
         'missing 05:35 pull 10s cue',
       );
       const twentyBatch = firstBatch.filter(
-        (text) =>
-          text.includes('提前 20 秒提醒') && TRIO.some((title) => text.includes(title)),
+        (text) => text.includes('提前 20 秒提醒') && TRIO.some((title) => text.includes(title)),
       );
       assert.equal(twentyBatch.length, 3, 'three 20s cues fire at 05:40');
       assert.ok(twentyBatch[0].includes('强化神符'));
       assert.ok(twentyBatch[1].includes('莲花池'));
       assert.ok(twentyBatch[2].includes('野怪堆叠'));
       assert.ok(twentyBatch.every((text) => text.includes('20 秒后')));
-      const fortieth = firstEntries.find(
-        (entry) => entry.text.includes('20 秒后 · 强化神符'),
-      );
+      const fortieth = firstEntries.find((entry) => entry.text.includes('20 秒后 · 强化神符'));
       assert.ok(fortieth?.clock, '20s power-rune cue must carry its game clock');
       assert.ok(
         clockSeconds(fortieth.clock) >= 340 && clockSeconds(fortieth.clock) < 360,
@@ -356,12 +359,14 @@ try {
       });
       const historyEntries = await toastHistory(page);
       const history = toastTexts(historyEntries);
-      const tenBatch = history.slice(0, 8).filter(
-        (text) =>
-          text.includes('提前 10 秒提醒') &&
-          text.includes('10 秒后') &&
-          TRIO.some((title) => text.includes(title)),
-      );
+      const tenBatch = history
+        .slice(0, 8)
+        .filter(
+          (text) =>
+            text.includes('提前 10 秒提醒') &&
+            text.includes('10 秒后') &&
+            TRIO.some((title) => text.includes(title)),
+        );
       assert.equal(tenBatch.length, 3, 'three 10s cues fire at 05:50');
       assert.ok(tenBatch[0].includes('强化神符'));
       assert.ok(tenBatch[1].includes('莲花池'));
@@ -470,9 +475,7 @@ try {
       const history = toastTexts(await toastHistory(page));
       for (const title of TRIO) {
         assert.ok(
-          history.some(
-            (text) => text.includes('事件时刻') && text.includes(`现在 · ${title}`),
-          ),
+          history.some((text) => text.includes('事件时刻') && text.includes(`现在 · ${title}`)),
           `missing event-time toast for ${title}`,
         );
       }
@@ -645,7 +648,10 @@ try {
           `landing overflows at ${viewport.width}px: ${overflow.scrollWidth} > ${overflow.innerWidth}`,
         );
         if (viewport.width === 390) {
-          await page.screenshot({ path: path.join(outDir, '07-landing-mobile.png'), fullPage: true });
+          await page.screenshot({
+            path: path.join(outDir, '07-landing-mobile.png'),
+            fullPage: true,
+          });
         }
       }
 

@@ -88,7 +88,8 @@ export function Landing({
               <em>都踩在节拍上。</em>
             </h1>
             <p className="hero-lead">
-              捕获你的 Dota 2 窗口，在浏览器本地读取游戏时钟。堆野、拉线、神符、智慧神龛与莲花池，在刷新前{' '}
+              捕获你的 Dota 2
+              窗口，在浏览器本地读取游戏时钟。堆野、拉线、神符、智慧神龛与莲花池，在刷新前{' '}
               <strong>20 秒</strong> 与 <strong>10 秒</strong> 各提醒一次。
             </p>
 
@@ -115,11 +116,7 @@ export function Landing({
                   <small>开始实时计时</small>
                 </span>
               </button>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => onStart('demo')}
-              >
+              <button type="button" className="btn btn-secondary" onClick={() => onStart('demo')}>
                 <CirclePlay size={23} strokeWidth={1.7} />
                 <span className="btn-label">
                   <strong>合成演示</strong>
@@ -244,7 +241,8 @@ export function Landing({
           <div className="foot-note">
             <span className="note-badge">{RULES_PATCH}</span>
             <p>
-              规则已按 2026-12-29 的标准模式核对。应用不读取游戏内存、不注入客户端，只根据游戏时钟给出提醒；是否真的拉了野、拉到了兵或采到莲花，仍由你判断。
+              规则已按 2026-12-29
+              的标准模式核对。应用不读取游戏内存、不注入客户端，只根据游戏时钟给出提醒；是否真的拉了野、拉到了兵或采到莲花，仍由你判断。
             </p>
           </div>
           <span className="foot-local">

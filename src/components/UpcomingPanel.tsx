@@ -1,6 +1,6 @@
 import { ListChecks } from 'lucide-react';
-import type { AlertInstance } from '../types';
 import { formatCountdown, formatGameClock } from '../lib/time';
+import type { AlertInstance } from '../types';
 import { RuleIcon } from './Icon';
 
 export function UpcomingPanel({

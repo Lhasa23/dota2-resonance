@@ -1,14 +1,6 @@
 export type RuleKind = 'stack' | 'pull' | 'power' | 'shrine' | 'lotus' | 'custom';
 
-export type AccentKey =
-  | 'amber'
-  | 'jade'
-  | 'violet'
-  | 'gold'
-  | 'rose'
-  | 'cyan'
-  | 'sky'
-  | 'crimson';
+export type AccentKey = 'amber' | 'jade' | 'violet' | 'gold' | 'rose' | 'cyan' | 'sky' | 'crimson';
 
 export type IconKey =
   | 'layers'
@@ -86,14 +78,7 @@ export interface Roi {
 }
 
 export interface ClockStatus {
-  phase:
-    | 'idle'
-    | 'loading'
-    | 'searching'
-    | 'acquiring'
-    | 'pregame'
-    | 'locked'
-    | 'error';
+  phase: 'idle' | 'loading' | 'searching' | 'acquiring' | 'pregame' | 'locked' | 'error';
   message: string;
   rawText?: string;
   confidence?: number;

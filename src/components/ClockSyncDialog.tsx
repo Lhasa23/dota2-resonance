@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react';
 import { Check } from 'lucide-react';
+import { type FormEvent, useEffect, useState } from 'react';
 import { formatGameClock, parseDurationInput } from '../lib/time';
 import { Modal } from './Modal';
 

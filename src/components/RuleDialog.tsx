@@ -1,16 +1,7 @@
-import { useEffect, useState, type FormEvent } from 'react';
 import { Check, CircleAlert } from 'lucide-react';
-import {
-  ACCENT_KEYS,
-  ACCENT_LABELS,
-  CUSTOM_ICONS,
-  ICON_LABELS,
-} from '../data/rules';
-import {
-  CUSTOM_HINT_MAX,
-  CUSTOM_TITLE_MAX,
-  validateCustomDraft,
-} from '../lib/customRules';
+import { type FormEvent, useEffect, useState } from 'react';
+import { ACCENT_KEYS, ACCENT_LABELS, CUSTOM_ICONS, ICON_LABELS } from '../data/rules';
+import { CUSTOM_HINT_MAX, CUSTOM_TITLE_MAX, validateCustomDraft } from '../lib/customRules';
 import { formatDuration, formatGameClock } from '../lib/time';
 import type { AccentKey, IconKey, TimerRule } from '../types';
 import { RuleIcon } from './Icon';
@@ -52,9 +43,7 @@ export function RuleDialog({
       setStartInput(formatGameClock(initialRule.schedule.start));
       setRepeatMode(initialRule.schedule.repeat > 0 ? 'repeat' : 'once');
       setIntervalInput(
-        initialRule.schedule.repeat > 0
-          ? formatDuration(initialRule.schedule.repeat)
-          : '03:00',
+        initialRule.schedule.repeat > 0 ? formatDuration(initialRule.schedule.repeat) : '03:00',
       );
       setIcon(initialRule.icon);
       setAccent(initialRule.accent);
@@ -132,7 +121,9 @@ export function RuleDialog({
               placeholder="例如：肉山、赏金符、我的节奏"
               onChange={(event) => setTitle(event.target.value)}
             />
-            <span className="field-hint">最多 {CUSTOM_TITLE_MAX} 个字符，会显示在卡片和提醒里。</span>
+            <span className="field-hint">
+              最多 {CUSTOM_TITLE_MAX} 个字符，会显示在卡片和提醒里。
+            </span>
           </label>
           <label className="field">
             <span className="field-label">提醒备注</span>
@@ -159,11 +150,13 @@ export function RuleDialog({
               placeholder="20:00"
               onChange={(event) => setStartInput(event.target.value)}
             />
-            <span className="field-hint">填写事件发生的游戏时间，例如 20:00；周期事件也可以从 00:00 开始。</span>
+            <span className="field-hint">
+              填写事件发生的游戏时间，例如 20:00；周期事件也可以从 00:00 开始。
+            </span>
           </label>
-          <div className="field">
-            <span className="field-label">重复方式</span>
-            <div className="segmented" role="group" aria-label="重复方式">
+          <fieldset className="field">
+            <legend className="field-label">重复方式</legend>
+            <div className="segmented">
               <button
                 type="button"
                 className={repeatMode === 'once' ? 'is-active' : ''}
@@ -197,13 +190,13 @@ export function RuleDialog({
             ) : (
               <span className="field-hint">该事件只在指定时间触发一次，适合肉山等动态目标。</span>
             )}
-          </div>
+          </fieldset>
         </div>
 
         <div className="form-grid form-grid-two">
-          <div className="field">
-            <span className="field-label">图标</span>
-            <div className="icon-picker" role="group" aria-label="选择图标">
+          <fieldset className="field">
+            <legend className="field-label">图标</legend>
+            <div className="icon-picker">
               {CUSTOM_ICONS.map((key) => (
                 <button
                   key={key}
@@ -218,10 +211,10 @@ export function RuleDialog({
                 </button>
               ))}
             </div>
-          </div>
-          <div className="field">
-            <span className="field-label">强调色</span>
-            <div className="color-picker" role="group" aria-label="选择强调色">
+          </fieldset>
+          <fieldset className="field">
+            <legend className="field-label">强调色</legend>
+            <div className="color-picker">
               {ACCENT_KEYS.map((key) => (
                 <button
                   key={key}
@@ -236,7 +229,7 @@ export function RuleDialog({
                 </button>
               ))}
             </div>
-          </div>
+          </fieldset>
         </div>
 
         {error && (

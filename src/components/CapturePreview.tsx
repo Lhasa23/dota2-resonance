@@ -1,7 +1,7 @@
-import { useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import { LockKeyhole, RotateCcw, ScanLine } from 'lucide-react';
-import { MIN_ROI_SIZE, type ClockStatus, type Roi, type SessionMode } from '../types';
+import { type PointerEvent as ReactPointerEvent, type RefObject, useRef, useState } from 'react';
 import { formatGameClock } from '../lib/time';
+import { type ClockStatus, MIN_ROI_SIZE, type Roi, type SessionMode } from '../types';
 
 function clamp01(value: number): number {
   return Math.min(1, Math.max(0, value));
@@ -144,28 +144,33 @@ export function CapturePreview({
         style={{ aspectRatio: `${aspect}` }}
       >
         <video ref={videoRef} className="capture-video" muted playsInline />
+        {/* biome-ignore lint/a11y/useSemanticElements: the ROI overlay is an interactive pointer surface, not a form group */}
         <div
           className="roi-layer"
+          role="group"
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={(event) => finishDrag(event, false)}
           onPointerCancel={(event) => finishDrag(event, true)}
           aria-label="拖拽框选游戏时钟区域"
         >
-          <div className={`roi-box ${status.phase === 'loading' || status.phase === 'searching' || status.phase === 'acquiring' ? 'is-scanning' : ''}`} style={{
-            left: `${shown.x * 100}%`,
-            top: `${shown.y * 100}%`,
-            width: `${shown.w * 100}%`,
-            height: `${shown.h * 100}%`,
-          }}>
+          <div
+            className={`roi-box ${status.phase === 'loading' || status.phase === 'searching' || status.phase === 'acquiring' ? 'is-scanning' : ''}`}
+            style={{
+              left: `${shown.x * 100}%`,
+              top: `${shown.y * 100}%`,
+              width: `${shown.w * 100}%`,
+              height: `${shown.h * 100}%`,
+            }}
+          >
             <span className="roi-corner corner-tl" />
             <span className="roi-corner corner-tr" />
             <span className="roi-corner corner-bl" />
             <span className="roi-corner corner-br" />
             <span className="roi-label">OCR · 游戏时钟</span>
-            {(status.phase === 'loading' || status.phase === 'searching' || status.phase === 'acquiring') && (
-              <span className="roi-scan-line" />
-            )}
+            {(status.phase === 'loading' ||
+              status.phase === 'searching' ||
+              status.phase === 'acquiring') && <span className="roi-scan-line" />}
           </div>
           <div className="roi-hint">拖拽框选顶部中央的游戏时钟</div>
         </div>
@@ -174,12 +179,7 @@ export function CapturePreview({
       <div className="capture-status">
         <div className={`ocr-state ${statusTone(status)}`}>
           <span className="ocr-dot" />
-          <span
-            className="ocr-message"
-            role="status"
-            aria-live="polite"
-            data-testid="ocr-message"
-          >
+          <span className="ocr-message" role="status" aria-live="polite" data-testid="ocr-message">
             {status.message}
           </span>
           {volatileText && (

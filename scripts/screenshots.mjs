@@ -1,6 +1,6 @@
-import { chromium } from 'playwright-core';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
+import { chromium } from 'playwright-core';
 
 const baseUrl = process.env.APP_URL ?? 'http://127.0.0.1:4173';
 const chromePath =
@@ -30,7 +30,10 @@ await context.addInitScript(() => {
         window.__toastCount += 1;
       });
     };
-    new MutationObserver(scan).observe(document.documentElement, { childList: true, subtree: true });
+    new MutationObserver(scan).observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+    });
     scan();
   };
   if (document.documentElement) install();

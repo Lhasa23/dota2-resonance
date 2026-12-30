@@ -1,6 +1,6 @@
-import { useEffect, useRef, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+import { type ReactNode, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 
 const FOCUSABLE_SELECTOR = [
   'a[href]',
@@ -93,8 +93,10 @@ export function Modal({
   if (!open) return null;
 
   return createPortal(
+    // biome-ignore lint/a11y/noStaticElementInteractions: backdrop click is a mouse convenience; Escape and the close button are the keyboard paths
     <div
       className="modal-backdrop"
+      role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}

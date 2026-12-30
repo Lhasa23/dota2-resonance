@@ -1,4 +1,3 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BellRing,
   CircleAlert,
@@ -11,12 +10,19 @@ import {
   Timer,
   X,
 } from 'lucide-react';
-import { DEFAULT_ROI, type AlertSettings, type SessionMode, type TimerRule, type Roi } from '../types';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { RULES_PATCH } from '../data/rules';
 import { useOcrClock } from '../hooks/useOcrClock';
+import { createDemoStream, type DemoStreamHandle } from '../lib/demoStream';
 import { upcomingAlerts } from '../lib/schedule';
 import { formatGameClock } from '../lib/time';
-import { createDemoStream, type DemoStreamHandle } from '../lib/demoStream';
+import {
+  type AlertSettings,
+  DEFAULT_ROI,
+  type Roi,
+  type SessionMode,
+  type TimerRule,
+} from '../types';
 import { Brand } from './Brand';
 import { CapturePreview } from './CapturePreview';
 import { ClockCard } from './ClockCard';
@@ -237,7 +243,9 @@ export function Dashboard({
             {mode === 'capture' ? 'LIVE CAPTURE' : mode === 'demo' ? 'DEMO' : 'MANUAL'}
           </span>
           <span className="topbar-divider" />
-          <span className="topbar-clock">{clockSeconds !== null ? formatGameClock(clockSeconds) : '--:--'}</span>
+          <span className="topbar-clock">
+            {clockSeconds !== null ? formatGameClock(clockSeconds) : '--:--'}
+          </span>
           <span className="topbar-rule">规则 {RULES_PATCH}</span>
         </div>
         <div className="topbar-actions">
@@ -345,11 +353,7 @@ export function Dashboard({
                 <strong>捕获出现了一点问题</strong>
                 <span>{captureError}</span>
               </div>
-              <button
-                type="button"
-                className="banner-action"
-                onClick={() => onExit()}
-              >
+              <button type="button" className="banner-action" onClick={() => onExit()}>
                 返回首页
               </button>
             </div>
@@ -372,7 +376,8 @@ export function Dashboard({
                 </span>
                 <h2>手动计时模式</h2>
                 <p>
-                  没有捕获屏幕，时钟由本机计时器从 00:00 开始驱动。适合游戏已经开始、或者暂时不想共享画面的情况；随时点击上方
+                  没有捕获屏幕，时钟由本机计时器从 00:00
+                  开始驱动。适合游戏已经开始、或者暂时不想共享画面的情况；随时点击上方
                   <strong>“校准时钟”</strong> 填入当前游戏时间即可继续。
                 </p>
                 <ul className="manual-points">

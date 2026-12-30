@@ -1,5 +1,5 @@
-import { createWorker, OEM, PSM } from 'tesseract.js';
 import type { Worker } from 'tesseract.js';
+import { createWorker, OEM, PSM } from 'tesseract.js';
 import type { Roi } from '../types';
 import { parseClockText } from './time';
 
@@ -142,10 +142,7 @@ export function preprocessClockRegion(
   if (sw < 4 || sh < 4) return null;
 
   const targetWidth = 720;
-  const targetHeight = Math.max(
-    36,
-    Math.min(360, Math.round((targetWidth * sh) / sw)),
-  );
+  const targetHeight = Math.max(36, Math.min(360, Math.round((targetWidth * sh) / sw)));
 
   cropCanvas.width = targetWidth;
   cropCanvas.height = targetHeight;
