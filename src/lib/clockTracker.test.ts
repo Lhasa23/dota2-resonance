@@ -277,6 +277,67 @@ describe('ClockTracker locked clock', () => {
     expect(tracker.push(340, 5250)).toMatchObject({ accepted: true, seconds: 340 });
   });
 
+  it('rejects a forward reading that is stale against elapsed real time instead of poisoning the lock', () => {
+    const tracker = new ClockTracker();
+    lockAt(tracker, 104);
+    const at = 1250 + 141_000;
+    // At this point the game clock should be around 245s (4:05). "2 20" (140s)
+    // is a score/timer fragment, not a valid clock.
+    expect(tracker.push(140, at)).toMatchObject({
+      accepted: false,
+      seconds: 104,
+      previous: 104,
+      phase: 'locked',
+      reason: 'rejected',
+      rejectReason: 'stale',
+    });
+    expect(tracker.push(246, at + 1000)).toMatchObject({
+      accepted: true,
+      seconds: 246,
+      phase: 'locked',
+    });
+  });
+
+  it('accepts a repeated identical frozen reading as a game pause and then resumes', () => {
+    const tracker = new ClockTracker();
+    lockAt(tracker, 336);
+    expect(tracker.push(336, 1250 + 30_000)).toMatchObject({
+      accepted: false,
+      rejectReason: 'stale',
+    });
+    expect(tracker.push(336, 1250 + 31_000)).toMatchObject({
+      accepted: true,
+      seconds: 336,
+      phase: 'locked',
+    });
+    expect(tracker.push(337, 1250 + 32_000)).toMatchObject({
+      accepted: true,
+      seconds: 337,
+    });
+  });
+
+  it('keeps rejecting a stale counter that changes instead of freezing', () => {
+    const tracker = new ClockTracker();
+    lockAt(tracker, 104);
+    let at = 1250 + 141_000;
+    expect(tracker.push(140, at).accepted).toBe(false);
+    at += 1000;
+    expect(tracker.push(141, at)).toMatchObject({
+      accepted: false,
+      rejectReason: 'stale',
+    });
+    at += 1000;
+    expect(tracker.push(142, at)).toMatchObject({
+      accepted: false,
+      rejectReason: 'stale',
+    });
+    at += 1000;
+    expect(tracker.push(248, at)).toMatchObject({
+      accepted: true,
+      seconds: 248,
+    });
+  });
+
   it('accepts a large catch-up after a long OCR or tab stall', () => {
     const tracker = new ClockTracker();
     lockAt(tracker, 100);
