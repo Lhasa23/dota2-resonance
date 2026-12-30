@@ -4,6 +4,8 @@
 
 当前界面为 **Light Theme 首版**：暖白纸感底色、深墨文字、铜金主强调与 8 个重新校准的事件强调色。本里程碑不提供 Dark/Light 切换，主题切换与持久化保留到 M4。
 
+> **M2 状态**：真实环境 Beta 验证进行中。自动化、采集脚本与测试矩阵已就绪，但真实 Dota 2 对局、后台 30 分钟、通知/勿扰/TTS 等实机矩阵尚未执行；详见 [`docs/m2-validation-report.md`](docs/m2-validation-report.md)。合成演示不能替代实机结论。
+
 ![首页](docs/screenshots/landing.png)
 
 ![仪表盘总览](docs/screenshots/dashboard.png)
@@ -133,7 +135,7 @@ npm run typecheck  # tsc --noEmit
 npm run build      # 生成 dist/
 npm run preview    # 使用 Vite 预览 dist，http://127.0.0.1:4173
 npm run serve      # 使用项目自带的零依赖 Node 静态服务，http://127.0.0.1:4173
-npm test           # 135 个单元/组件/Hook 测试（13 个测试文件）
+npm test           # 139 个单元/组件/Hook 测试（16 个测试文件）
 npm run test:coverage  # 覆盖率门禁：语句 ≥90%、分支 ≥85%、函数 ≥90%、行 ≥90%
 ```
 
@@ -144,16 +146,17 @@ npm run build
 npm run e2e
 ```
 
-E2E 使用已安装的 Chrome/Edge（可用 `CHROME_PATH` 覆盖路径），无需下载浏览器。失败时会保留截图与 Playwright trace 到 `artifacts/e2e/`；`APP_URL` 可让测试复用已启动的服务。当前覆盖 8 个场景：
+E2E 使用已安装的 Chrome/Edge（可用 `CHROME_PATH` 覆盖路径），无需下载浏览器。失败时会保留截图与 Playwright trace 到 `artifacts/e2e/`；`APP_URL` 可让测试复用已启动的服务。当前覆盖 9 个场景：
 
 1. 首页渲染与关键入口；
 2. **Light Theme**：浅色背景审计、键盘焦点环、`prefers-reduced-motion`、设置/自定义事件弹窗与 Toast 的浅色和可读性；
-3. 演示模式：OCR 锁定、置顶小窗（同时审计浅色与文字对比度）、5:40 三个 20 秒提醒、5:50 三个 10 秒提醒、无重复提醒；
-4. **I-01 赛前倒计时**：倒计时阶段主时钟为空且零提醒，号角后自动锁定，`00:05` 的第一个拉野 10 秒提醒正确触发；
-5. 手动模式：00:00 起计、设置“事件时刻再提醒一次”、校准到 06:00 后的“现在”提醒；
-6. 自定义事件：**编辑输入跨时钟 tick 不丢焦点**、校验、创建、循环/单次切换、关闭内置事件、刷新后持久化、编辑、删除确认；
-7. OCR 区域校准：框选不可读区域时立即清空时钟并保持为空，重置区域后重新确认并恢复识别；
-8. 390 / 768 / 1280 / 1440 宽度下首页、合成捕获仪表盘与手动仪表盘无横向溢出、无横向文字截断，并检查无深色页面面板残留（捕获画面 letterbox 除外）。
+3. **`getDisplayMedia` 生命周期**：取消选择、真实测试捕获源启动、停止共享后返回首页并提示、重新捕获成功、结束时 track 清理；
+4. 演示模式：OCR 锁定、置顶小窗（同时审计浅色与文字对比度）、5:40 三个 20 秒提醒、5:50 三个 10 秒提醒、无重复提醒；
+5. **I-01 赛前倒计时**：倒计时阶段主时钟为空、零提醒且“接下来”为空，号角后自动锁定，`00:05` 的第一个拉野 10 秒提醒正确触发；
+6. 手动模式：00:00 起计、设置“事件时刻再提醒一次”、校准到 06:00 后的“现在”提醒；
+7. 自定义事件：**编辑输入跨时钟 tick 不丢焦点**、校验、创建、循环/单次切换、关闭内置事件、刷新后持久化、编辑、删除确认；
+8. OCR 区域校准：框选不可读区域时立即清空时钟并保持为空，重置区域后重新确认并恢复识别；
+9. 390 / 768 / 1280 / 1440 宽度下首页、合成捕获仪表盘与手动仪表盘无横向溢出、无横向文字截断，并检查无深色页面面板残留（捕获画面 letterbox 除外）。
 
 更新 README 截图时，先构建并启动本地服务，再执行截图脚本（默认服务地址 `http://127.0.0.1:4173/`，可用 `APP_URL` 覆盖）：
 
@@ -163,9 +166,20 @@ npm run serve        # 另一个终端保持运行
 node scripts/screenshots.mjs
 ```
 
-当前覆盖率：语句 96.09%、分支 92.07%、函数 100%、行 98.24%（7 个统计模块的单文件分支覆盖率均在 86.79% 以上）。统计范围是 5 个核心 `lib` 模块（`schedule`、`clockTracker`、`time`、`storage`、`customRules`）和 2 个 Hook（`useOcrClock`、`useMiniPlayer`），**不是整个仓库的行覆盖率**；App 提醒分发、OCR 预处理、音频与演示画面目前由其他测试或 E2E 覆盖。主题 token 与对比度由 [`src/lib/theme.test.ts`](src/lib/theme.test.ts)、[`src/components/Theme.test.tsx`](src/components/Theme.test.tsx) 和 PiP Hook 测试约束，视觉走查清单见 [`docs/visual-checklist.md`](docs/visual-checklist.md)。GitHub Actions 工作流 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) 在 Ubuntu 上执行 lint、类型检查、测试覆盖率与构建，在 Windows 上执行浏览器 E2E；E2E 失败时上传截图与 trace 产物。
+当前覆盖率：语句 96.29%、分支 92.36%、函数 100%、行 98.26%（7 个统计模块的单文件分支覆盖率均在 87.27% 以上）。统计范围是 5 个核心 `lib` 模块（`schedule`、`clockTracker`、`time`、`storage`、`customRules`）和 2 个 Hook（`useOcrClock`、`useMiniPlayer`），**不是整个仓库的行覆盖率**；App 提醒分发、OCR 预处理、音频与演示画面目前由其他测试或 E2E 覆盖。主题 token 与对比度由 [`src/lib/theme.test.ts`](src/lib/theme.test.ts)、[`src/components/Theme.test.tsx`](src/components/Theme.test.tsx) 和 PiP Hook 测试约束，视觉走查清单见 [`docs/visual-checklist.md`](docs/visual-checklist.md)。GitHub Actions 工作流 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) 在 Ubuntu 上执行 lint、类型检查、测试覆盖率与构建，在 Windows 上执行浏览器 E2E；E2E 失败时上传截图与 trace 产物。
 
 构建产物约 23 MB（主要是随应用分发的 OCR WASM 与模型），运行时不需要 `node_modules`。
+
+## 真实环境 Beta 验证（M2 · 进行中）
+
+M2 的实机验证**尚未完成**。已准备好的资产：
+
+- [`docs/m2-test-matrix.md`](docs/m2-test-matrix.md)：真实捕获、后台长时、通道、性能、HUD 样本/授权与问题记录矩阵；
+- [`docs/m2-field-guide.md`](docs/m2-field-guide.md)：交给本机测试者的逐步操作清单与需回传的数据；
+- [`docs/m2-validation-report.md`](docs/m2-validation-report.md)：当前结论、自动化证据、未解决风险与待填结果；
+- `npm run m2:session`（[`scripts/m2-session.mjs`](scripts/m2-session.mjs)）：打开专用浏览器窗口并记录 OCR 每轮耗时/首次加载、提醒延迟、页面隐藏/PiP 时长、CDP 主线程占用与 JS 堆采样，结束写到本地 `artifacts/m2/`；不保存捕获画面、不上传网络。
+
+`m2:session` 的合成演示烟雾模式只用于验证采集链路，不能作为真实对局数据。真实客户端、3 场对局、PiP 开/关各 ≥30 分钟后台与系统通知/勿扰/TTS 矩阵需要本机实测；无实测数据前 M2 不标记完成。
 
 ## OCR 实现说明
 
@@ -194,6 +208,7 @@ dota2-resonance/
 │  │  ├─ demoStream.ts        合成演示画面
 │  │  ├─ audio.ts             合成提示音与中文语音
 │  │  ├─ theme.ts            主界面与 PiP 共享的浅色 token 契约
+│  │  ├─ diagnostics.ts       仅本地的 OCR/提醒诊断事件
 │  │  ├─ storage.ts           localStorage 读取/校验/保存
 │  │  └─ time.ts              时钟/时长解析与格式化
 │  ├─ data/rules.ts           5 个内置事件与默认设置
@@ -204,7 +219,9 @@ dota2-resonance/
 ├─ scripts/
 │  ├─ browser.mjs             解析本机 Chrome/Edge 路径
 │  ├─ e2e.mjs                 自启动服务的 Playwright 端到端验证（含 trace）
-│  └─ screenshots.mjs         生成 README 截图与 PiP 截图
+│  ├─ screenshots.mjs         生成 README 截图与 PiP 截图
+│  └─ m2-session.mjs          实机字段采集（OCR/提醒/性能，本地输出）
+├─ docs/                      视觉走查清单、M2 矩阵/报告/场记指南
 ├─ .github/workflows/ci.yml   Linux 质量门禁 + Windows E2E
 ├─ biome.json                 lint / format 配置
 ├─ server.mjs                 零依赖静态服务（支持 --open）
@@ -215,10 +232,10 @@ dota2-resonance/
 ## 已知限制与未验证范围
 
 - 当前仅提供 **Light Theme 首版**，不包含 Dark/Light 切换、跟随系统或主题持久化；这些在 M4 计划中。游戏捕获画面本身的深色 letterbox 是唯一保留的深色区域。
-- 本环境没有运行中的 Dota 2 客户端，因此没有在真实对局里完成整局实战验证。已验证的部分：
+- 本环境没有运行中的 Dota 2 客户端，因此没有在真实对局里完成整局实战验证；M2 仍待实机数据，详见 [`docs/m2-validation-report.md`](docs/m2-validation-report.md)。已验证的部分：
   - 演示模式与手动模式的完整浏览器交互、提醒触发与设置持久化；
-  - 赛前倒计时 → 号角 → 正计时的状态机模型测试、OCR Hook 测试与合成演示 E2E（真实客户端验收仍属于 M2）；
-  - Chrome 的 `getDisplayMedia` 画面捕获路径（使用自动选择的测试捕获源）；
+  - 赛前倒计时 → 号角 → 正计时的状态机模型测试、OCR Hook 测试与合成演示 E2E；赛前阶段“接下来”/PiP 不显示未来提醒，锁定后再展示（真实客户端验收仍属于 M2）；
+  - Chrome 的 `getDisplayMedia` 生命周期 E2E（取消、测试捕获源启动、停止共享、重新捕获、退出清理）；
   - 对当前 7.4x HUD 参考截图（1600×1000 与 1200×628）做 OCR：在默认识别区域下读出 `21:49`。
 - OCR 需要顶部中央的游戏时钟可见。如果 HUD 被隐藏、时钟被遮挡、画面来自覆盖层/录制视频导致布局不同，需要自行框选或改用其他输入；识别不到时应用会停住时钟并提示，不会空转误报。
 - 拉野时间是经验性节奏而非官方固定值；不同分路、野点、版本可能不同。
