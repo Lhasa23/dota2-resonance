@@ -16,6 +16,7 @@
     "format": "biome format --write .",
     "format:check": "biome format .",
     "e2e": "node scripts/e2e.mjs",
+    "m2:session": "node scripts/m2-session.mjs",
     "serve": "node server.mjs",
     "start": "node server.mjs --open"
   },
