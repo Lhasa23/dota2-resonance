@@ -126,8 +126,7 @@ describe('App alert dispatch', () => {
     expect(chime).toHaveBeenCalledTimes(1);
     expect(chime).toHaveBeenCalledWith(20);
     expect(speech).toHaveBeenCalledTimes(1);
-    expect(speech.mock.calls[0][0]).toContain('20秒后，测试A');
-    expect(speech.mock.calls[0][0]).toContain('20秒后，测试B');
+    expect(speech.mock.calls[0][0]).toBe('20秒后，测试A、测试B。');
     expect(notices).toHaveLength(1);
     expect(notices[0].title).toBe('⏰ 20 秒后 · 测试A / 测试B');
     expect(notices[0].options?.body).toContain('测试A提示');
@@ -139,6 +138,18 @@ describe('App alert dispatch', () => {
     expect(chime).toHaveBeenCalledTimes(1);
     expect(speech).toHaveBeenCalledTimes(1);
     expect(notices).toHaveLength(1);
+  });
+
+  it('speaks the most urgent time group first with one prefix per group', () => {
+    seedState([customRule('a', '测试A', 35), customRule('b', '测试B', 25)]);
+    openManualDashboard();
+
+    syncClock('00:15');
+    expect(toasts()).toHaveLength(2);
+    expect(chime).toHaveBeenCalledTimes(1);
+    expect(chime).toHaveBeenCalledWith(10);
+    expect(speech).toHaveBeenCalledTimes(1);
+    expect(speech.mock.calls[0][0]).toBe('10秒后，测试B；20秒后，测试A。');
   });
 
   it('keeps toasts and audio while suppressing system notifications when permission is denied', () => {
