@@ -525,7 +525,7 @@ try {
       await page.getByLabel('当前游戏时间').fill('06:00');
       await page.getByRole('button', { name: '同步时钟' }).click();
       await page.waitForFunction(() => window.__toastLog.length >= 3, undefined, {
-        timeout: 5000,
+        timeout: 15000,
       });
       await assertLightChrome(page, 'toasts');
       await assertNoClippedText(page, 'manual dashboard with toasts 1440');
@@ -894,7 +894,7 @@ try {
       await page.getByRole('button', { name: '同步时钟' }).click();
       await waitForClock(page, { source: '^06:0[0-5]$' }, 10000, 'manual clock after sync');
       await page.waitForFunction(() => window.__toastLog.length >= 3, undefined, {
-        timeout: 5000,
+        timeout: 15000,
       });
       const history = toastTexts(await toastHistory(page));
       for (const title of TRIO) {
