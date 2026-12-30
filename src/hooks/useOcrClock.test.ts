@@ -256,4 +256,53 @@ describe('useOcrClock', () => {
     expect(result.current.status.phase).toBe('locked');
     expect(onReading).toHaveBeenLastCalledWith(337);
   });
+
+  it('keeps the countdown state intact when a low-confidence frame arrives during pregame', async () => {
+    const queue = [reading(90), reading(89), reading(88, 10), reading(88), reading(87)];
+    readMock.mockImplementation(async () => queue.shift() ?? null);
+    const onReading = vi.fn();
+    const { result } = renderHook(() => useOcrClock({ active: true, videoRef, roi, onReading }));
+    await advance(1); // 90 -> acquiring
+    await advance(250); // 89 -> pregame
+    expect(result.current.status).toMatchObject({ phase: 'pregame', countdown: 89 });
+
+    await advance(250); // low-confidence 88 must not erase the countdown
+    expect(result.current.status).toMatchObject({ phase: 'pregame', countdown: 89 });
+    expect(result.current.status.failedReads).toBe(1);
+    expect(onReading).toHaveBeenLastCalledWith(null);
+
+    await advance(250); // a valid 88 updates the countdown normally
+    expect(result.current.status).toMatchObject({ phase: 'pregame', countdown: 88 });
+    expect(onReading).toHaveBeenLastCalledWith(null);
+  });
+
+  it('resets fired-match state when a new countdown resumes after a long gap at the horn', async () => {
+    const queue = [
+      600, 600, 601, 601, 601, 601, 90, 89, 12, 13, 14, 15, 16, 17, 18, 19,
+    ].map((seconds) => reading(seconds));
+    readMock.mockImplementation(async () => queue.shift() ?? null);
+    const onReading = vi.fn();
+    const onGameStart = vi.fn();
+    const { result } = renderHook(() =>
+      useOcrClock({ active: true, videoRef, roi, onReading, onGameStart }),
+    );
+    await advance(1);
+    for (let index = 0; index < 5; index += 1) await advance(250);
+    expect(result.current.status.phase).toBe('locked');
+    expect(onReading).toHaveBeenLastCalledWith(601);
+
+    await advance(250); // 90: candidate
+    await advance(250); // 89: confirmed new countdown
+    expect(result.current.status).toMatchObject({ phase: 'pregame', countdown: 89 });
+    expect(onReading).toHaveBeenLastCalledWith(null);
+    expect(onGameStart).not.toHaveBeenCalled();
+
+    // OCR stalls through the horn; 0:12 looks like a lower countdown value,
+    // then the following increases trigger recovery and a fresh lock.
+    for (let index = 0; index < 8; index += 1) await advance(250);
+    expect(result.current.status.phase).toBe('locked');
+    expect(onGameStart).toHaveBeenCalledTimes(1);
+    expect(onReading).toHaveBeenLastCalledWith(19);
+    expect(onReading.mock.calls.filter(([value]) => value !== null)).toEqual([[601], [19]]);
+  });
 });

@@ -365,3 +365,47 @@ describe('ClockTracker reset', () => {
     });
   });
 });
+
+describe('ClockTracker across a long OCR gap around the horn', () => {
+  it('still marks the next lock as a new match when countdown jumps straight to a post-horn clock', () => {
+    const tracker = new ClockTracker();
+    lockAt(tracker, 600);
+    const at = 1250;
+
+    expect(tracker.push(90, at + 400)).toMatchObject({
+      phase: 'locked',
+      rejectReason: 'backward',
+    });
+    expect(tracker.push(89, at + 800)).toMatchObject({
+      phase: 'pregame',
+      countdown: 89,
+    });
+
+    // OCR stalls through the horn. The next readable frame is already 0:12 in
+    // the new match: it looks like an even lower countdown value at first.
+    expect(tracker.push(12, at + 20_000)).toMatchObject({
+      accepted: false,
+      phase: 'pregame',
+      countdown: 12,
+    });
+    expect(tracker.push(13, at + 20_400)).toMatchObject({
+      accepted: false,
+      phase: 'pregame',
+    });
+    // Two consecutive rises above the low-clock window trigger recovery.
+    expect(tracker.push(14, at + 21_000)).toMatchObject({
+      accepted: false,
+      phase: 'acquiring',
+    });
+    expect(tracker.push(15, at + 21_700)).toMatchObject({
+      accepted: false,
+      phase: 'acquiring',
+    });
+    expect(tracker.push(16, at + 22_400)).toMatchObject({
+      accepted: true,
+      seconds: 16,
+      phase: 'locked',
+      matchStarted: true,
+    });
+  });
+});
