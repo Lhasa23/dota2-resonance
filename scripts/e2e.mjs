@@ -440,7 +440,12 @@ try {
   browser = await chromium.launch({
     executablePath: resolveBrowserPath(),
     headless: process.env.HEADED !== '1',
-    args: ['--autoplay-policy=no-user-gesture-required', '--font-render-hinting=none'],
+    args: [
+      '--autoplay-policy=no-user-gesture-required',
+      '--font-render-hinting=none',
+      '--use-fake-ui-for-media-stream',
+      '--auto-select-desktop-capture-source=Entire screen',
+    ],
   });
 
   await runScenario({
@@ -536,6 +541,86 @@ try {
       await page.screenshot({ path: path.join(outDir, '12-custom-event-light.png') });
       await page.getByRole('button', { name: '取消' }).click();
       await custom.waitFor({ state: 'detached' });
+    },
+  });
+
+  await runScenario({
+    name: 'capture lifecycle: getDisplayMedia starts, stop sharing returns home, restart and exit clean up',
+    async run(page) {
+      await page.goto(baseUrl, { waitUntil: 'networkidle' });
+
+      // Capture-cancel path: reject once like a user dismissing the picker.
+      await page.evaluate(() => {
+        const media = navigator.mediaDevices;
+        if (!media) throw new Error('mediaDevices is unavailable in this browser');
+        window.__originalGetDisplayMedia = media.getDisplayMedia;
+        media.getDisplayMedia = () =>
+          Promise.reject(new DOMException('cancelled by user', 'AbortError'));
+      });
+      await page.getByRole('button', { name: /捕获 Dota 2 窗口/ }).click();
+      await page.locator('.landing-notice').waitFor();
+      assert.match(await page.locator('.landing-notice').innerText(), /已取消窗口选择/);
+      await page.evaluate(() => {
+        navigator.mediaDevices.getDisplayMedia = window.__originalGetDisplayMedia;
+      });
+      await page.waitForFunction(() => !document.querySelector('.btn-capture')?.disabled);
+
+      // Real getDisplayMedia via Chrome's fake picker + entire-screen capture.
+      await page.getByRole('button', { name: /捕获 Dota 2 窗口/ }).click();
+      await page.waitForSelector('.dashboard-shell', { timeout: 15000 });
+      await page.waitForSelector('.capture-card');
+      assert.match(await page.locator('.mode-badge').innerText(), /LIVE · 窗口捕获/);
+      const first = await page.evaluate(() => {
+        const video = document.querySelector('.capture-video');
+        const track = video?.srcObject?.getVideoTracks?.()[0];
+        window.__firstCaptureTrack = track;
+        return {
+          id: track?.id ?? null,
+          state: track?.readyState ?? null,
+          label: track?.label ?? null,
+          width: video?.videoWidth ?? 0,
+          height: video?.videoHeight ?? 0,
+        };
+      });
+      assert.ok(first.id, 'first capture should expose a video track');
+      assert.equal(first.state, 'live');
+      assert.match(first.label ?? '', /screen|window|display|capture/i);
+      assert.ok(
+        first.width >= 640 && first.height >= 360,
+        `unexpected test capture size ${first.width}x${first.height}`,
+      );
+      await assertLightChrome(page, 'capture dashboard');
+      await assertNoClippedText(page, 'capture dashboard 1440');
+
+      // Simulate the browser's "Stop sharing": end the track and notify the app.
+      await page.evaluate(() => {
+        const track = window.__firstCaptureTrack;
+        track.stop();
+        track.dispatchEvent(new Event('ended'));
+      });
+      await page.locator('.landing').waitFor({ timeout: 5000 });
+      assert.match(
+        await page.locator('.landing-notice').innerText(),
+        /屏幕共享已停止，本次计时已结束/,
+      );
+
+      await page.getByRole('button', { name: /捕获 Dota 2 窗口/ }).click();
+      await page.waitForSelector('.capture-card', { timeout: 15000 });
+      const second = await page.evaluate(() => {
+        const video = document.querySelector('.capture-video');
+        const track = video?.srcObject?.getVideoTracks?.()[0];
+        window.__secondCaptureTrack = track;
+        return { id: track?.id ?? null, state: track?.readyState ?? null };
+      });
+      assert.ok(second.id, 'restarted capture should have a new track id');
+      assert.notEqual(second.id, first.id);
+      assert.equal(second.state, 'live');
+
+      await page.getByRole('button', { name: '结束本次计时' }).click();
+      await page.locator('.landing').waitFor();
+      const endedState = await page.evaluate(() => window.__secondCaptureTrack?.readyState);
+      assert.equal(endedState, 'ended');
+      await assertLightChrome(page, 'landing after capture exit');
     },
   });
 
