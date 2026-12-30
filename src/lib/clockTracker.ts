@@ -1,6 +1,6 @@
 export type ClockPhase = 'idle' | 'acquiring' | 'pregame' | 'locked';
 
-export type ClockRejectReason = 'backward' | 'jump' | 'invalid' | 'low-confidence';
+export type ClockRejectReason = 'backward' | 'jump' | 'stale' | 'invalid' | 'low-confidence';
 
 export type ClockPushReason =
   'acquiring' | 'countdown' | 'started' | 'accepted' | 'rejected' | 'ignored';
@@ -26,6 +26,14 @@ export interface ClockPushResult {
 
 export const MIN_OCR_CONFIDENCE = 35;
 export const DEFAULT_CLOCK_SLACK_SECONDS = 1.5;
+/**
+ * Once locked, the game clock advances with real time. A reading that runs far
+ * behind the elapsed-time expectation is a stale score/timer fragment, not the
+ * game clock. A real game pause repeats the exact same frozen value, which is
+ * confirmed separately so it can lag far behind real time safely.
+ */
+export const DEFAULT_CLOCK_STALE_SLACK_SECONDS = 3;
+const PAUSE_CONFIRM_WINDOW_MS = 5000;
 
 const ACQUIRE_MIN_SAMPLES = 3;
 const ACQUIRE_MIN_SPAN_MS = 1200;
@@ -67,6 +75,7 @@ export class ClockTracker {
   private acquireSawIncrease = false;
   private pregameRiseSamples: TimedSample[] = [];
   private pregameCandidate: TimedSample | null = null;
+  private frozenCandidate: TimedSample | null = null;
   private matchStartPending = false;
 
   get seconds(): number | null {
@@ -84,6 +93,7 @@ export class ClockTracker {
     this.acquireSawIncrease = false;
     this.pregameRiseSamples = [];
     this.pregameCandidate = null;
+    this.frozenCandidate = null;
     this.matchStartPending = false;
   }
 
@@ -143,6 +153,7 @@ export class ClockTracker {
     this.acquireSawIncrease = false;
     this.pregameRiseSamples = [];
     this.pregameCandidate = null;
+    this.frozenCandidate = null;
   }
 
   private enterPregame(seconds: number, at: number, previous: number | null): ClockPushResult {
@@ -153,6 +164,7 @@ export class ClockTracker {
     this.acquireSawIncrease = false;
     this.pregameRiseSamples = [];
     this.pregameCandidate = null;
+    this.frozenCandidate = null;
     // A confirmed countdown entered from an already-locked clock is a fresh
     // match. Keep that pending even if OCR misses the near-zero horn window.
     if (previous !== null) this.matchStartPending = true;
@@ -328,6 +340,7 @@ export class ClockTracker {
     }
 
     if (next < previous) {
+      this.frozenCandidate = null;
       if (previous >= NEW_MATCH_MIN_PREVIOUS_SECONDS && next <= COUNTDOWN_MAX_SECONDS) {
         const candidate = this.pregameCandidate;
         const confirmed =
@@ -352,6 +365,7 @@ export class ClockTracker {
     this.pregameCandidate = null;
     const elapsed = Math.max(0, (now - this.lastAcceptedAt) / 1000);
     if (next > previous + elapsed + slackSeconds) {
+      this.frozenCandidate = null;
       return {
         accepted: false,
         seconds: previous,
@@ -363,6 +377,40 @@ export class ClockTracker {
       };
     }
 
+    if (next < previous + elapsed - DEFAULT_CLOCK_STALE_SLACK_SECONDS) {
+      const candidate = this.frozenCandidate;
+      const frozen =
+        candidate !== null &&
+        now - candidate.at <= PAUSE_CONFIRM_WINDOW_MS &&
+        next === candidate.seconds;
+      if (frozen) {
+        // Repeated identical readings far behind real time mean the game is
+        // paused. Re-anchor to the frozen value so the clock resumes cleanly.
+        this.frozenCandidate = null;
+        this.current = next;
+        this.lastAcceptedAt = now;
+        this.lastSample = { seconds: next, at: now };
+        return {
+          accepted: true,
+          seconds: next,
+          previous,
+          phase: 'locked',
+          reason: 'accepted',
+          matchStarted: false,
+        };
+      }
+      this.frozenCandidate = { seconds: next, at: now };
+      return {
+        accepted: false,
+        seconds: previous,
+        previous,
+        phase: 'locked',
+        reason: 'rejected',
+        rejectReason: 'stale',
+      };
+    }
+
+    this.frozenCandidate = null;
     this.current = next;
     this.lastAcceptedAt = now;
     this.lastSample = { seconds: next, at: now };
