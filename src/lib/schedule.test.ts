@@ -249,3 +249,50 @@ describe('alert instance shape', () => {
     expect(DEFAULT_ALERT_SETTINGS.alertAtEvent).toBe(false);
   });
 });
+
+describe('schedule edge cases', () => {
+  it('rejects non-finite/inverted windows and handles fractional or empty offsets', () => {
+    expect(eventTimesBetween(rules[0], Number.NaN, 100)).toEqual([]);
+    expect(eventTimesBetween(rules[0], 0, Number.POSITIVE_INFINITY)).toEqual([]);
+    expect(eventTimesBetween(rules[0], 100, 50)).toEqual([]);
+    expect(eventTimesBetween(rules[0], 0, -5)).toEqual([]);
+    expect(
+      eventTimesBetween(custom({ schedule: { start: 0, repeat: 0.5, offsets: [0] } }), 0, 10),
+    ).toEqual([]);
+    expect(
+      eventTimesBetween(
+        custom({ schedule: { start: -10, repeat: 60, offsets: [-5, 0, 0.9, 0] } }),
+        0,
+        130,
+      ),
+    ).toEqual([0, 60, 120]);
+    expect(
+      eventTimesBetween(custom({ schedule: { start: 5, repeat: 60, offsets: [] } }), 0, 10),
+    ).toEqual([5]);
+    expect(eventTimesBetween(custom({}), 0, 70)).toEqual([]);
+  });
+
+  it('filters invalid leads and uses the documented deterministic tie-breakers', () => {
+    expect(dueAlerts(rules, 40, { leadTimes: [20], tolerance: 0 })).toHaveLength(1);
+    expect(dueAlerts(rules, 41, { leadTimes: [20], tolerance: 0 })).toEqual([]);
+    expect(dueAlerts(rules, 40, { leadTimes: [Number.NaN, -1] })).toEqual([]);
+
+    const first = custom({
+      id: 'custom-a',
+      title: 'A',
+      schedule: { start: 60, repeat: 0, offsets: [0] },
+    });
+    const second = custom({
+      id: 'custom-b',
+      title: 'B',
+      schedule: { start: 60, repeat: 0, offsets: [0] },
+    });
+    expect(dueAlerts([second, first], 40, { leadTimes: [20] }).map((a) => a.ruleId)).toEqual([
+      'custom-a',
+      'custom-b',
+    ]);
+    expect(
+      upcomingAlerts([second, first], 0, { leadTimes: [20], limit: 2 }).map((a) => a.ruleId),
+    ).toEqual(['custom-a', 'custom-b']);
+  });
+});

@@ -156,3 +156,34 @@ describe('saveState', () => {
     expect(() => saveState(BUILTIN_RULES, DEFAULT_ALERT_SETTINGS)).not.toThrow();
   });
 });
+
+describe('storage container and environment edge cases', () => {
+  it('falls back per field when top-level containers have the wrong types', () => {
+    window.localStorage.setItem(
+      KEY,
+      JSON.stringify({
+        version: 1,
+        disabledBuiltinIds: 'not-an-array',
+        customRules: { nope: true },
+        settings: 'not-an-object',
+      }),
+    );
+    const state = loadState();
+    expect(state.rules).toHaveLength(BUILTIN_RULES.length);
+    expect(state.rules.every((rule) => rule.builtin && rule.enabled)).toBe(true);
+    expect(state.settings).toEqual(DEFAULT_ALERT_SETTINGS);
+  });
+
+  it('does not touch storage when window is unavailable', () => {
+    vi.stubGlobal('window', undefined);
+    try {
+      expect(loadState()).toEqual({
+        rules: expect.arrayContaining([expect.objectContaining({ id: 'builtin-stack' })]),
+        settings: DEFAULT_ALERT_SETTINGS,
+      });
+      expect(() => saveState(BUILTIN_RULES, DEFAULT_ALERT_SETTINGS)).not.toThrow();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
