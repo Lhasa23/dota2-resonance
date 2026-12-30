@@ -133,11 +133,19 @@ async function newContext(viewport) {
 }
 
 async function runScenario({ name, viewport = { width: 1440, height: 900 }, run }) {
+  if (process.env.E2E_ONLY && !name.includes(process.env.E2E_ONLY)) return;
   const index = ++scenarioCounter;
   const failuresBefore = failures;
   const context = await newContext(viewport);
   await context.tracing.start({ screenshots: true, snapshots: true, sources: true });
   const page = await context.newPage();
+  const cpuThrottle = Number(process.env.E2E_CPU_THROTTLE ?? 0);
+  if (Number.isFinite(cpuThrottle) && cpuThrottle > 1) {
+    // Optional local stress knob: emulate a slower machine to catch timing
+    // assumptions that only fail on busy CI runners.
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: cpuThrottle });
+  }
   const consoleErrors = [];
   const pageErrors = [];
   page.on('console', (message) => {
@@ -725,32 +733,33 @@ try {
         timeout: 40000,
       });
       const firstEntries = await alertHistory(page);
-      const firstBatch = alertTexts(firstEntries);
-      assert.ok(
-        firstBatch.some((text) => text.includes('提前 20 秒提醒') && text.includes('拉野控兵线')),
-        'missing 05:25 pull 20s cue',
-      );
-      assert.ok(
-        firstBatch.some(
-          (text) => text.includes('10 秒后 · 拉野控兵线') && text.includes('提前 10 秒提醒'),
-        ),
-        'missing 05:35 pull 10s cue',
-      );
-      const twentyBatch = firstBatch.filter(
-        (text) => text.includes('提前 20 秒提醒') && TRIO.some((title) => text.includes(title)),
+      const hasCue = (key, lead) =>
+        firstEntries.some((entry) => entry.key === key && entry.lead === lead);
+      assert.ok(hasCue('builtin-pull:345:20', 20), 'missing 05:25 pull 20s cue');
+      assert.ok(hasCue('builtin-pull:345:10', 10), 'missing 05:35 pull 10s cue');
+      const twentyBatch = firstEntries.filter(
+        (entry) =>
+          entry.lead === 20 &&
+          ['builtin-power:360:20', 'builtin-lotus:360:20', 'builtin-stack:360:20'].includes(
+            entry.key,
+          ),
       );
       assert.equal(twentyBatch.length, 3, 'three 20s cues fire at 05:40');
-      assert.ok(twentyBatch[0].includes('强化神符'));
-      assert.ok(twentyBatch[1].includes('莲花池'));
-      assert.ok(twentyBatch[2].includes('野怪堆叠'));
-      assert.ok(twentyBatch.every((text) => text.includes('20 秒后')));
-      const fortieth = firstEntries.find((entry) => entry.text.includes('20 秒后 · 强化神符'));
+      assert.deepEqual(
+        twentyBatch.map((entry) => entry.title),
+        ['强化神符', '莲花池', '野怪堆叠'],
+      );
+      const fortieth = firstEntries.find((entry) => entry.key === 'builtin-power:360:20');
       assert.ok(fortieth?.clock, '20s power-rune cue must carry its game clock');
       assert.ok(
         clockSeconds(fortieth.clock) >= 340 && clockSeconds(fortieth.clock) < 360,
         `20s batch should fire near 05:40, got ${fortieth.clock}`,
       );
-      assert.equal(new Set(firstBatch.slice(0, 5)).size, 5, 'no duplicate cues before 05:50');
+      assert.equal(
+        new Set(firstEntries.slice(0, 5).map((entry) => entry.key)).size,
+        5,
+        'no duplicate cues before 05:50',
+      );
 
       if (pipSupported) {
         const pipFlash = await page.evaluate(() => {
@@ -771,23 +780,20 @@ try {
         timeout: 40000,
       });
       const historyEntries = await alertHistory(page);
-      const history = alertTexts(historyEntries);
-      const tenBatch = history
-        .slice(0, 8)
-        .filter(
-          (text) =>
-            text.includes('提前 10 秒提醒') &&
-            text.includes('10 秒后') &&
-            TRIO.some((title) => text.includes(title)),
-        );
+      const tenBatch = historyEntries.filter((entry) =>
+        ['builtin-power:360:10', 'builtin-lotus:360:10', 'builtin-stack:360:10'].includes(
+          entry.key,
+        ),
+      );
       assert.equal(tenBatch.length, 3, 'three 10s cues fire at 05:50');
-      assert.ok(tenBatch[0].includes('强化神符'));
-      assert.ok(tenBatch[1].includes('莲花池'));
-      assert.ok(tenBatch[2].includes('野怪堆叠'));
+      assert.deepEqual(
+        tenBatch.map((entry) => entry.title),
+        ['强化神符', '莲花池', '野怪堆叠'],
+      );
       assert.equal(
-        new Set(history.slice(0, 8)).size,
+        new Set(historyEntries.slice(0, 8).map((entry) => entry.key)).size,
         8,
-        'no duplicate reminder texts in the first eight cues',
+        'no duplicate reminder keys in the first eight cues',
       );
       const fiftieth = historyEntries[7]?.clock;
       assert.ok(fiftieth, '10s batch must carry its game clock');
@@ -847,9 +853,10 @@ try {
       });
       const entries = await alertHistory(page);
       assert.ok(
-        entries[0].text.includes('提前 10 秒提醒') &&
-          entries[0].text.includes('10 秒后 · 拉野控兵线'),
-        'first cue after the horn must be the 00:05 pull reminder',
+        entries[0].key === 'builtin-pull:15:10' &&
+          entries[0].lead === 10 &&
+          entries[0].title === '拉野控兵线',
+        `first cue after the horn must be the 00:05 pull reminder, got ${JSON.stringify(entries.slice(0, 3))}`,
       );
       assert.ok(entries[0].clock, 'horn cue must carry its game clock');
       const cueClock = clockSeconds(entries[0].clock);
