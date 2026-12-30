@@ -142,7 +142,7 @@ export function useMiniPlayer({
 
   const upcoming = useMemo(
     () =>
-      upcomingAlerts(rules, clockSeconds ?? -1, {
+      upcomingAlerts(rules, clockSeconds, {
         alertAtEvent: settings.alertAtEvent,
         limit: 4,
       }),

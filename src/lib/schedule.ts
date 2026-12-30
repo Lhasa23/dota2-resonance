@@ -118,10 +118,10 @@ export function dueAlerts(
 /** Future alerts strictly after `now`, sorted chronologically. */
 export function upcomingAlerts(
   rules: TimerRule[],
-  now: number,
+  now: number | null,
   options: AlertComputationOptions & { limit?: number } = {},
 ): AlertInstance[] {
-  if (!Number.isFinite(now)) return [];
+  if (now === null || !Number.isFinite(now)) return [];
   const leads = effectiveLeads(options);
   if (leads.length === 0) return [];
   const limit = Math.max(0, Math.floor(options.limit ?? 8));
