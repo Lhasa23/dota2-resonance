@@ -25,7 +25,15 @@ export interface ClockPushResult {
 }
 
 export const MIN_OCR_CONFIDENCE = 35;
-export const DEFAULT_CLOCK_SLACK_SECONDS = 1.5;
+/**
+ * How far ahead of "last accepted value + real elapsed time" a reading may be.
+ * Captured video frames can lag the game by a couple of seconds under load;
+ * a perfectly valid reading a little ahead of a stale anchor must be accepted,
+ * otherwise every later correct reading stays the same distance ahead and the
+ * clock is locked out indefinitely. Real misreads (glued scores, 13:47, 25:05)
+ * are far beyond this window and remain rejected as jumps.
+ */
+export const DEFAULT_CLOCK_SLACK_SECONDS = 3;
 /**
  * Once locked, the game clock advances with real time. A reading that runs far
  * behind the elapsed-time expectation is a stale score/timer fragment, not the

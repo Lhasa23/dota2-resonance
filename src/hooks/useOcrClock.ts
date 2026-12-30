@@ -23,8 +23,14 @@ export const OCR_POLL_INTERVAL_MS = 800;
 export const OCR_CONFIRM_INTERVAL_MS = 350;
 /** Tick the locally interpolated clock at sub-second resolution between OCR passes. */
 export const OCR_TICK_INTERVAL_MS = 250;
-/** Stop extrapolating when OCR stays unreadable; the last confirmed value is kept. */
-export const OCR_EXTRAPOLATION_LIMIT_MS = 6000;
+/**
+ * How long the locked clock may extrapolate from its last confirmed reading
+ * while OCR keeps misreading the HUD. Real sessions showed 20-208s of
+ * consecutive misreads; the game clock still advances in real time during
+ * them. The cap only matters for a genuinely unavailable clock (pause/menu),
+ * so keep it long enough to cover those gaps but still bounded.
+ */
+export const OCR_EXTRAPOLATION_LIMIT_MS = 240000;
 
 /**
  * Runs the local OCR loop against the captured video element.
