@@ -73,7 +73,7 @@ async function step(name, fn) {
             document.querySelector('[data-testid="game-clock"]')?.textContent?.trim() ?? '?';
           const message =
             document.querySelector('[data-testid="ocr-message"]')?.textContent?.trim() ?? '?';
-          const tail = (window.__ocrLog ?? []).slice(-6);
+          const tail = (window.__ocrLog ?? []).slice(-12);
           const base = tail[0]?.at ?? 0;
           const ocr = tail
             .map(
@@ -83,7 +83,7 @@ async function step(name, fn) {
                 `${entry.accepted ? ' ACC' : ''} raw=${JSON.stringify(entry.rawText)}`,
             )
             .join(' || ');
-          return `clock=${clock} msg=${message} | ${ocr}`;
+          return `clock=${clock} lock=${window.__lockClock ?? '-'} msg=${message} | ${ocr}`;
         })
         .catch(() => '');
       if (summary) {
@@ -889,6 +889,12 @@ try {
           ),
         undefined,
         { timeout: 30000 },
+      );
+      await page.evaluate(
+        (clock) => {
+          window.__lockClock = clock;
+        },
+        await page.locator('[data-testid="game-clock"]').innerText(),
       );
       await page.waitForFunction(() => window.__alertLog.length >= 1, undefined, {
         timeout: 15000,
