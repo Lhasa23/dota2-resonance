@@ -253,12 +253,10 @@ export default function App() {
   }, [requestNotificationPermission]);
 
   const handleResetSettings = useCallback(() => {
-    const current = getPermission();
-    setPermission(current);
-    setSettings({
-      ...DEFAULT_ALERT_SETTINGS,
-      notifications: current === 'granted',
-    });
+    setPermission(getPermission());
+    // Reset means the documented defaults, independent of current browser
+    // permission. Delivery still checks Notification.permission at send time.
+    setSettings({ ...DEFAULT_ALERT_SETTINGS });
   }, []);
 
   // The single place where a game-clock value is turned into reminders.
