@@ -1,9 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BUILTIN_RULES, DEFAULT_ALERT_SETTINGS } from './data/rules';
-import type { AlertSettings, TimerRule } from './types';
 import App from './App';
+import { BUILTIN_RULES, DEFAULT_ALERT_SETTINGS } from './data/rules';
 import { playAlertChime, speakAlert } from './lib/audio';
+import type { AlertSettings, TimerRule } from './types';
 
 vi.mock('./lib/audio', () => ({
   playAlertChime: vi.fn(),

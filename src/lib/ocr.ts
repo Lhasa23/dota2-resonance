@@ -1,9 +1,15 @@
 import type { Worker } from 'tesseract.js';
 import { createWorker, OEM, PSM } from 'tesseract.js';
 import type { Roi } from '../types';
+import { MIN_OCR_CONFIDENCE } from './clockTracker';
 import { parseClockText } from './time';
 
-type PreprocessVariant = 'binary' | 'gray';
+export type PreprocessVariant = 'binary' | 'gray';
+
+export interface RawClockRecognition {
+  text: string;
+  confidence: number;
+}
 
 export interface OcrProgress {
   status: string;
@@ -199,8 +205,36 @@ export function preprocessClockRegion(
 }
 
 /**
+ * Tries HUD preprocessing variants in order. A parseable reading below the
+ * confidence threshold is kept as a fallback but does NOT short-circuit the
+ * loop: the grayscale pass may still produce a more trustworthy reading.
+ */
+export async function recognizeClockVariants(
+  variants: readonly PreprocessVariant[],
+  render: (variant: PreprocessVariant) => HTMLCanvasElement | null,
+  recognize: (canvas: HTMLCanvasElement) => Promise<RawClockRecognition>,
+  minConfidence = MIN_OCR_CONFIDENCE,
+): Promise<OcrReading | null> {
+  let best: OcrReading | null = null;
+  for (const variant of variants) {
+    const canvas = render(variant);
+    if (!canvas) break;
+    const raw = await recognize(canvas);
+    const rawText = String(raw.text ?? '').trim();
+    const confidence = Number(raw.confidence ?? 0);
+    const seconds = parseClockText(rawText);
+    if (seconds === null) continue;
+    const reading: OcrReading = { seconds, rawText, confidence, variant };
+    if (!best || confidence > best.confidence) best = reading;
+    if (best.confidence >= minConfidence) return best;
+  }
+  return best;
+}
+
+/**
  * Runs OCR on one video frame. It tries hard binarization first, then grayscale
- * fallback when the first pass yields no valid clock.
+ * fallback when the first pass yields no valid clock or only a low-confidence
+ * reading.
  */
 export async function readClockFromVideo(
   video: HTMLVideoElement,
@@ -209,16 +243,15 @@ export async function readClockFromVideo(
   outCanvas: HTMLCanvasElement,
 ): Promise<OcrReading | null> {
   const worker = await ensureOcrWorker();
-  for (const variant of ['binary', 'gray'] as const) {
-    const prepared = preprocessClockRegion(video, roi, cropCanvas, outCanvas, variant);
-    if (!prepared) return null;
-    const result = await worker.recognize(prepared);
-    const rawText = String(result.data.text ?? '').trim();
-    const confidence = Number(result.data.confidence ?? 0);
-    const seconds = parseClockText(rawText);
-    if (seconds !== null) {
-      return { seconds, rawText, confidence, variant };
-    }
-  }
-  return null;
+  return recognizeClockVariants(
+    ['binary', 'gray'],
+    (variant) => preprocessClockRegion(video, roi, cropCanvas, outCanvas, variant),
+    async (canvas) => {
+      const result = await worker.recognize(canvas);
+      return {
+        text: String(result.data.text ?? ''),
+        confidence: Number(result.data.confidence ?? 0),
+      };
+    },
+  );
 }

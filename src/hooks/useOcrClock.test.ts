@@ -277,9 +277,9 @@ describe('useOcrClock', () => {
   });
 
   it('resets fired-match state when a new countdown resumes after a long gap at the horn', async () => {
-    const queue = [
-      600, 600, 601, 601, 601, 601, 90, 89, 12, 13, 14, 15, 16, 17, 18, 19,
-    ].map((seconds) => reading(seconds));
+    const queue = [600, 600, 601, 601, 601, 601, 90, 89, 12, 13, 14, 15, 16, 17, 18, 19].map(
+      (seconds) => reading(seconds),
+    );
     readMock.mockImplementation(async () => queue.shift() ?? null);
     const onReading = vi.fn();
     const onGameStart = vi.fn();

@@ -179,6 +179,10 @@ export function useOcrClock({
               successfulReads,
               failedReads,
             });
+          } else if (result.rejectReason === 'low-confidence') {
+            noteFailure('时钟读数置信度不足 · 等待更清晰的画面');
+          } else if (result.reason === 'rejected') {
+            noteFailure('时钟读数异常 · 可点击「重新同步」');
           } else if (result.phase === 'pregame') {
             failedStreak = 0;
             lastSuccessAt = Date.now();
@@ -207,10 +211,6 @@ export function useOcrClock({
               successfulReads,
               failedReads,
             });
-          } else if (result.rejectReason === 'low-confidence') {
-            noteFailure('时钟读数置信度不足 · 等待更清晰的画面');
-          } else if (result.reason === 'rejected') {
-            noteFailure('时钟读数异常 · 可点击「重新同步」');
           } else {
             noteFailure('未找到时钟 · 请框选顶部中央的时钟区域');
           }

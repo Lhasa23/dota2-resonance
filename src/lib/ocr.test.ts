@@ -7,9 +7,7 @@ const canvases = {
 };
 
 function renderer() {
-  return vi.fn((variant: string) =>
-    variant === 'binary' ? canvases.binary : canvases.gray,
-  );
+  return vi.fn((variant: string) => (variant === 'binary' ? canvases.binary : canvases.gray));
 }
 
 describe('recognizeClockVariants', () => {
@@ -73,9 +71,7 @@ describe('recognizeClockVariants', () => {
   it('stops early when a variant cannot be rendered and returns no reading', async () => {
     const recognize = vi.fn(async () => ({ text: '05:36', confidence: 90 }));
     const render = vi.fn(() => null);
-    await expect(
-      recognizeClockVariants(['binary', 'gray'], render, recognize),
-    ).resolves.toBeNull();
+    await expect(recognizeClockVariants(['binary', 'gray'], render, recognize)).resolves.toBeNull();
     expect(recognize).not.toHaveBeenCalled();
   });
 });

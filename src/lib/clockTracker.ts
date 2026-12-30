@@ -153,6 +153,9 @@ export class ClockTracker {
     this.acquireSawIncrease = false;
     this.pregameRiseSamples = [];
     this.pregameCandidate = null;
+    // A confirmed countdown entered from an already-locked clock is a fresh
+    // match. Keep that pending even if OCR misses the near-zero horn window.
+    if (previous !== null) this.matchStartPending = true;
     return {
       accepted: false,
       seconds: null,
