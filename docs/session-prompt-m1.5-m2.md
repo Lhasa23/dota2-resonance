@@ -9,7 +9,7 @@
 
 - 项目目录：H:\Entertainment\EGame\era\dota2-resonance
 - Git：当前在 main 分支，origin 已配置为 git@github.com:Lhasa23/dota2-resonance.git；接手时先执行 git pull --ff-only，确认工作区干净。除非我明确阻止，否则完成后提交到 main 并 push 到 origin（不要 force push，不要重写历史）。
-- 当前基线（以 git 历史为准）：M1 已完成，最新基线提交为 3e8bd65；127 个单测/组件/Hook 测试通过（11 个测试文件），7 个头less Chrome E2E 通过；覆盖率门禁为 语句 ≥90% / 分支 ≥85% / 函数 ≥90% / 行 ≥90%，实际约 语句 96.09% / 分支 92.07% / 函数 100% / 行 98.24%（统计范围是 5 个核心 lib 文件和 useOcrClock、useMiniPlayer 两个 Hook，不是全仓）。
+- 当前基线（以 git 历史为准）：M1 已完成，M1 功能基线提交为 3e8bd65，接手时以 origin/main 最新提交为准；127 个单测/组件/Hook 测试通过（11 个测试文件），7 个 headless Chrome E2E 通过；覆盖率门禁为 语句 ≥90% / 分支 ≥85% / 函数 ≥90% / 行 ≥90%，实际约 语句 96.09% / 分支 92.07% / 函数 100% / 行 98.24%（统计范围是 5 个核心 lib 文件和 useOcrClock、useMiniPlayer 两个 Hook，不是全仓）。
 - 技术栈：React 19 + TypeScript 7 + Vite 8 + Vitest + jsdom + Testing Library + Biome + playwright-core；OCR 为 Tesseract.js，Worker/WASM/模型都在 public/vendor 与 public/tessdata，运行时不得访问外网。
 - 本地运行：双击 start.bat（需要 Node.js 20.19+ 或 22.12+），或 npm run dev / npm run build && npm run serve；默认地址 http://127.0.0.1:4173/。
 - E2E：npm run e2e 会自动启动 server.mjs 到 127.0.0.1:4181，不需要手动起服务；APP_URL 可复用外部服务；失败产物在 artifacts/e2e（截图 + trace）。
