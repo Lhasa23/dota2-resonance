@@ -60,14 +60,14 @@ export const ACCENT_LABELS: Record<AccentKey, string> = {
 };
 
 export const ACCENT_HEX: Record<AccentKey, string> = {
-  amber: '#efb45f',
-  jade: '#58c9a3',
-  violet: '#a78bfa',
-  gold: '#e8c36c',
-  rose: '#e684ac',
-  cyan: '#5ad4e6',
-  sky: '#6cb6ff',
-  crimson: '#e66767',
+  amber: '#8a4b08',
+  jade: '#116449',
+  violet: '#5a3d9e',
+  gold: '#70540c',
+  rose: '#962f57',
+  cyan: '#0b5e70',
+  sky: '#1b5790',
+  crimson: '#9c3029',
 };
 
 /**

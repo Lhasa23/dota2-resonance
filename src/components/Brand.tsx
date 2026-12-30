@@ -17,9 +17,9 @@ export function LogoMark({ size = 42 }: { size?: number }) {
           y2="58"
           gradientUnits="userSpaceOnUse"
         >
-          <stop stopColor="#ffe9b5" />
-          <stop offset="0.52" stopColor="#efb659" />
-          <stop offset="1" stopColor="#b66d25" />
+          <stop stopColor="var(--color-accent-soft)" />
+          <stop offset="0.52" stopColor="var(--color-accent)" />
+          <stop offset="1" stopColor="var(--color-accent-strong)" />
         </linearGradient>
       </defs>
       <path
@@ -27,18 +27,18 @@ export function LogoMark({ size = 42 }: { size?: number }) {
         stroke="url(#brand-gold)"
         strokeWidth="2.6"
         strokeLinejoin="round"
-        fill="rgba(240,179,90,0.045)"
+        fill="var(--color-accent-soft)"
       />
       <path
         d="M32 10.8 49.8 20.8v19.9L32 51.2 14.2 40.7V20.8L32 10.8Z"
-        stroke="rgba(255,227,163,0.18)"
+        stroke="var(--color-line-strong)"
         strokeWidth="1"
         strokeLinejoin="round"
       />
       <circle cx="32" cy="31.5" r="11.6" stroke="url(#brand-gold)" strokeWidth="2.8" />
       <path
         d="M32 24.2v8.1l5.8 3.1"
-        stroke="#ffe6ad"
+        stroke="var(--color-accent-strong)"
         strokeWidth="2.8"
         strokeLinecap="round"
         strokeLinejoin="round"

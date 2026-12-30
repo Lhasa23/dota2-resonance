@@ -1,10 +1,7 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ACCENT_HEX, ACCENT_KEYS } from '../data/rules';
+import styles from '../styles.css?inline';
 import { LIGHT_THEME } from './theme';
-
-const styles = readFileSync(resolve(process.cwd(), 'src/styles.css'), 'utf8');
 
 function kebabCase(value: string): string {
   return value.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
@@ -142,7 +139,13 @@ describe('light theme token contract', () => {
       const classBlock = styles.match(new RegExp(`\\.accent-${key}\\s*\\{[\\s\\S]*?\\n?\\}`))?.[0];
       expect(classBlock, `.accent-${key} is missing`).toBeDefined();
       const accentValue = classBlock?.match(/--accent\s*:\s*([^;]+);/)?.[1]?.trim();
-      expect(accentValue, `.accent-${key} --accent`).toBe(accent);
+      const variable = accentValue?.match(/^var\((--[a-z0-9-]+)\)$/)?.[1];
+      expect(variable, `.accent-${key} must reference a semantic token`).toBe(
+        `--color-event-${key}`,
+      );
+      expect(parseVariables(rootBlock()).get(variable as string), `--color-event-${key}`).toBe(
+        accent,
+      );
     }
   });
 
@@ -151,7 +154,7 @@ describe('light theme token contract', () => {
     expect(outsideRoot.match(/#[0-9a-f]{3,8}\b/gi) ?? []).toEqual([]);
     expect(outsideRoot.match(/\brgba?\(/gi) ?? []).toEqual([]);
     expect(styles).not.toMatch(/color-scheme\s*:\s*dark/i);
-    expect(contrast(LIGHT_THEME.video, '#ffffff')).toBeLessThan(1.5);
+    expect(luminance(LIGHT_THEME.video)).toBeLessThan(0.05);
     expect(styles).toMatch(/\.video-frame\s*\{[\s\S]*?background:\s*var\(--color-video\)/);
     expect(styles).toMatch(/\.capture-video\s*\{[\s\S]*?background:\s*var\(--color-video\)/);
   });

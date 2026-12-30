@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ACCENT_HEX } from '../data/rules';
 import { upcomingAlerts } from '../lib/schedule';
+import { LIGHT_THEME } from '../lib/theme';
 import { formatCountdown, formatGameClock } from '../lib/time';
 import type { AlertInstance, AlertSettings, TimerRule } from '../types';
 
@@ -26,36 +27,58 @@ const PIP_WINDOW_WIDTH = 382;
 const PIP_WINDOW_HEIGHT = 330;
 
 const PIP_STYLE = `
-  :root { color-scheme: dark; }
+  :root {
+    color-scheme: light;
+    --pip-bg: ${LIGHT_THEME.background};
+    --pip-surface: ${LIGHT_THEME.surface};
+    --pip-raised: ${LIGHT_THEME.surfaceRaised};
+    --pip-soft: ${LIGHT_THEME.surfaceSoft};
+    --pip-line: ${LIGHT_THEME.line};
+    --pip-line-strong: ${LIGHT_THEME.lineStrong};
+    --pip-text: ${LIGHT_THEME.text};
+    --pip-text-strong: ${LIGHT_THEME.textStrong};
+    --pip-muted: ${LIGHT_THEME.muted};
+    --pip-subtle: ${LIGHT_THEME.subtle};
+    --pip-accent: ${LIGHT_THEME.accent};
+    --pip-accent-soft: ${LIGHT_THEME.accentSoft};
+    --pip-success: ${LIGHT_THEME.success};
+    --pip-success-soft: ${LIGHT_THEME.successSoft};
+    --pip-danger: ${LIGHT_THEME.danger};
+    --pip-focus: ${LIGHT_THEME.focus};
+  }
   * { box-sizing: border-box; }
-  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #0f0a19; color: #f5eddf; font-family: "Microsoft YaHei", "Noto Sans SC", "PingFang SC", system-ui, sans-serif; }
-  body { border: 1px solid rgba(240, 200, 140, 0.24); }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--pip-bg); color: var(--pip-text); font-family: "Microsoft YaHei", "Noto Sans SC", "PingFang SC", system-ui, sans-serif; }
+  body { border: 1px solid var(--pip-line-strong); }
+  :focus-visible { outline: 3px solid var(--pip-focus); outline-offset: 2px; }
   .pip-root { height: 100%; padding: 12px 16px 11px; display: flex; flex-direction: column; background:
-    radial-gradient(300px 170px at 100% 0%, rgba(153, 116, 245, 0.24), transparent 70%),
-    radial-gradient(260px 170px at 0% 100%, rgba(239, 180, 95, 0.12), transparent 70%),
-    #100b1b; }
+    radial-gradient(300px 170px at 100% 0%, color-mix(in srgb, var(--pip-accent) 13%, transparent), transparent 70%),
+    radial-gradient(260px 170px at 0% 100%, color-mix(in srgb, var(--pip-success) 9%, transparent), transparent 70%),
+    linear-gradient(155deg, var(--pip-raised), var(--pip-surface) 55%, var(--pip-bg)); }
   .pip-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .pip-brand { color: #edca8b; font-size: 12px; font-weight: 700; letter-spacing: 0.07em; }
-  .pip-live { display: inline-flex; align-items: center; gap: 5px; color: #8edbbd; font-family: "Bahnschrift", "Segoe UI", sans-serif; font-size: 10px; font-weight: 600; letter-spacing: 0.12em; }
-  .pip-dot { width: 6px; height: 6px; border-radius: 50%; background: #62d6a3; box-shadow: 0 0 8px #62d6a3; animation: pipBlink 1.5s ease-in-out infinite; }
-  .pip-flash { display: none; margin-top: 8px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--pip-accent, #a78bfa); border-left-width: 4px; background: rgba(255,255,255,0.055); }
+  .pip-brand { color: var(--pip-text-strong); font-size: 12px; font-weight: 700; letter-spacing: 0.07em; }
+  .pip-live { display: inline-flex; align-items: center; gap: 5px; color: var(--pip-success); font-family: "Bahnschrift", "Segoe UI", sans-serif; font-size: 10px; font-weight: 600; letter-spacing: 0.12em; }
+  .pip-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--pip-success); box-shadow: 0 0 0 3px var(--pip-success-soft); animation: pipBlink 1.5s ease-in-out infinite; }
+  .pip-flash { display: none; margin-top: 8px; padding: 8px 10px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--pip-accent, var(--pip-accent)) 45%, var(--pip-line)); border-left: 4px solid var(--pip-accent); background: color-mix(in srgb, var(--pip-accent) 8%, var(--pip-surface)); }
   .pip-flash.is-on { display: block; animation: pipGlow 0.85s ease-in-out infinite alternate; }
-  .pip-flash strong { display: block; font-size: 14px; line-height: 1.3; color: #fff6e7; }
-  .pip-flash span { display: -webkit-box; margin-top: 2px; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; color: #d6c9e3; font-size: 10.5px; line-height: 1.45; }
+  .pip-flash strong { display: block; font-size: 14px; line-height: 1.3; color: var(--pip-text-strong); }
+  .pip-flash span { display: -webkit-box; margin-top: 2px; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; color: var(--pip-muted); font-size: 10.5px; line-height: 1.45; }
   .pip-clock-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; margin-top: 5px; }
-  .pip-clock { flex: none; color: #fff9ee; font-family: "Bahnschrift", "Segoe UI", sans-serif; font-size: 60px; font-weight: 600; line-height: 1; letter-spacing: 0.005em; font-variant-numeric: tabular-nums; text-shadow: 0 0 28px rgba(245, 197, 110, 0.22); }
+  .pip-clock { flex: none; color: var(--pip-text-strong); font-family: "Bahnschrift", "Segoe UI", sans-serif; font-size: 60px; font-weight: 600; line-height: 1; letter-spacing: 0.005em; font-variant-numeric: tabular-nums; }
   .pip-next { min-width: 0; padding-bottom: 3px; text-align: right; }
-  .pip-next-cd { display: block; color: #f2bd6b; font-family: "Bahnschrift", "Segoe UI", sans-serif; font-size: 27px; font-weight: 600; line-height: 1.02; font-variant-numeric: tabular-nums; }
-  .pip-next-title { display: block; max-width: 165px; margin-top: 2px; overflow: hidden; color: #eee3d2; font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-  .pip-next-meta { display: block; max-width: 175px; margin-top: 2px; overflow: hidden; color: #9e90b7; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
-  .pip-list { display: flex; flex-direction: column; gap: 5px; margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.085); }
-  .pip-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 15px; color: #bfb2d1; font-size: 10.5px; }
+  .pip-next-cd { display: block; color: var(--pip-accent); font-family: "Bahnschrift", "Segoe UI", sans-serif; font-size: 27px; font-weight: 600; line-height: 1.02; font-variant-numeric: tabular-nums; }
+  .pip-next-title { display: block; max-width: 165px; margin-top: 2px; overflow: hidden; color: var(--pip-text); font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+  .pip-next-meta { display: block; max-width: 175px; margin-top: 2px; overflow: hidden; color: var(--pip-muted); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+  .pip-list { display: flex; flex-direction: column; gap: 5px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--pip-line); }
+  .pip-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 15px; color: var(--pip-muted); font-size: 10.5px; }
   .pip-row-left { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pip-row-left i { flex: none; width: 6px; height: 6px; border-radius: 50%; box-shadow: 0 0 7px currentColor; }
-  .pip-row-right { flex: none; color: #e8c17c; font-family: "Bahnschrift", "Segoe UI", sans-serif; font-size: 11px; font-variant-numeric: tabular-nums; }
-  .pip-empty { padding: 3px 0; color: #998cab; font-size: 10.5px; }
+  .pip-row-left i { flex: none; width: 6px; height: 6px; border-radius: 50%; }
+  .pip-row-right { flex: none; color: var(--pip-text); font-family: "Bahnschrift", "Segoe UI", sans-serif; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .pip-empty { padding: 3px 0; color: var(--pip-subtle); font-size: 10.5px; }
   @keyframes pipBlink { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
-  @keyframes pipGlow { from { box-shadow: 0 0 0 rgba(0,0,0,0); } to { box-shadow: 0 0 18px var(--pip-accent, #a78bfa); } }
+  @keyframes pipGlow { from { box-shadow: 0 0 0 transparent; } to { box-shadow: 0 0 18px color-mix(in srgb, var(--pip-accent) 38%, transparent); } }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
 `;
 
 const PIP_TEMPLATE = [
@@ -254,7 +277,7 @@ export function useMiniPlayer({
     } else {
       const allOff = !rules.some((rule) => rule.enabled);
       refs.nextCd.textContent = '--:--';
-      refs.nextCd.style.color = '#f2bd6b';
+      refs.nextCd.style.color = LIGHT_THEME.accent;
       refs.nextTitle.textContent =
         clockSeconds === null ? '等待游戏时钟' : allOff ? '所有提醒均已关闭' : '近期没有待触发提醒';
       refs.nextMeta.textContent = '';

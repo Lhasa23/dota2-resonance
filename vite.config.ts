@@ -21,6 +21,10 @@ export default defineConfig({
     include: ['src/**/*.test.{ts,tsx}'],
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    css: {
+      // theme.test.ts imports the stylesheet with ?inline to audit tokens.
+      include: [/src\/styles\.css/],
+    },
     clearMocks: true,
     restoreMocks: true,
     coverage: {

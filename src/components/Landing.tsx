@@ -11,16 +11,16 @@ import {
   WandSparkles,
   X,
 } from 'lucide-react';
-import { RULES_PATCH } from '../data/rules';
+import { ACCENT_HEX, RULES_PATCH } from '../data/rules';
 import type { SessionMode } from '../types';
 import { Brand } from './Brand';
 
 const MOCK_EVENTS = [
-  { label: '野怪堆叠', color: '#efb45f' },
-  { label: '拉野控线', color: '#58c9a3' },
-  { label: '强化神符', color: '#a78bfa' },
-  { label: '智慧神龛', color: '#e8c36c' },
-  { label: '莲花池', color: '#e684ac' },
+  { label: '野怪堆叠', color: ACCENT_HEX.amber },
+  { label: '拉野控线', color: ACCENT_HEX.jade },
+  { label: '强化神符', color: ACCENT_HEX.violet },
+  { label: '智慧神龛', color: ACCENT_HEX.gold },
+  { label: '莲花池', color: ACCENT_HEX.rose },
 ];
 
 const FEATURES = [
