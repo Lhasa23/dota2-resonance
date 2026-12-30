@@ -389,4 +389,26 @@ describe('useOcrClock', () => {
     expect(passes.filter((event) => event.rejectReason === 'jump')).toEqual([]);
     window.removeEventListener('resonance:diagnostic', listener);
   });
+
+  it('publishes the first locked reading itself so a slow locking pass cannot skip an early cue window', async () => {
+    const values = [600, 601, 602];
+    const delays = [0, 1500, 3000];
+    let call = 0;
+    readMock.mockImplementation(async () => {
+      const value = values[call] ?? 603;
+      const delay = delays[call] ?? 0;
+      call += 1;
+      if (delay > 0) {
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, delay);
+        });
+      }
+      return reading(value);
+    });
+    const onReading = vi.fn();
+    const { result } = renderHook(() => useOcrClock({ active: true, videoRef, roi, onReading }));
+
+    await advanceUntil(() => result.current.status.phase === 'locked', 10000);
+    expect(publishedNumbers(onReading)[0]).toBe(602);
+  });
 });
