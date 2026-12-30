@@ -313,7 +313,7 @@ describe('ClockTracker locked clock', () => {
       phase: 'acquiring',
     });
     expect(tracker.push(2, at + 90_800)).toMatchObject({ accepted: false, phase: 'acquiring' });
-    expect(tracker.push(3, at + 91_500)).toMatchObject({
+    expect(tracker.push(3, at + 91_700)).toMatchObject({
       accepted: true,
       seconds: 3,
       previous: null,
