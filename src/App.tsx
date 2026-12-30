@@ -8,6 +8,7 @@ import { type ToastItem, ToastStack } from './components/ToastStack';
 import { DEFAULT_ALERT_SETTINGS, LEAD_TIMES } from './data/rules';
 import { useMiniPlayer } from './hooks/useMiniPlayer';
 import { playAlertChime, speakAlert, stopSpeech, unlockAudio } from './lib/audio';
+import { emitDiagnostic } from './lib/diagnostics';
 import { ensureOcrWorker } from './lib/ocr';
 import { DEMO_START_SECONDS, dueAlerts } from './lib/schedule';
 import { loadState, saveState } from './lib/storage';
@@ -279,6 +280,23 @@ export default function App() {
     const fresh = due.filter((alert) => !firedKeys.current.has(alert.key));
     if (fresh.length === 0) return;
     for (const alert of fresh) firedKeys.current.add(alert.key);
+    emitDiagnostic({
+      type: 'alerts',
+      at: Date.now(),
+      gameClock: clockSeconds,
+      hidden: document.hidden,
+      pipOpen: miniOpen,
+      permission: typeof Notification === 'undefined' ? 'unsupported' : Notification.permission,
+      channels: { ...settings },
+      alerts: fresh.map((alert) => ({
+        key: alert.key,
+        title: alert.title,
+        lead: alert.lead,
+        remaining: alert.remaining,
+        eventTime: alert.eventTime,
+        alertTime: alert.alertTime,
+      })),
+    });
 
     setToasts((previous) =>
       [

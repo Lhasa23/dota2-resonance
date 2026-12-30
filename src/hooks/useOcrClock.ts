@@ -1,5 +1,6 @@
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import { ClockTracker } from '../lib/clockTracker';
+import { emitDiagnostic } from '../lib/diagnostics';
 import {
   ensureOcrWorker,
   type OcrProgress,
@@ -138,6 +139,7 @@ export function useOcrClock({
         schedule(350);
         return;
       }
+      let passStartedAt = performance.now();
       try {
         await ensureOcrWorker(onProgress);
         if (cancelled) return;
@@ -150,11 +152,29 @@ export function useOcrClock({
           );
         }
 
+        passStartedAt = performance.now();
         const reading = await readClockFromVideo(video, roiRef.current, cropCanvas, outCanvas);
         if (cancelled) return;
+        const durationMs = Math.max(0, Math.round(performance.now() - passStartedAt));
+        const hidden = document.hidden;
 
         if (!reading) {
           noteFailure('未找到时钟 · 请框选顶部中央的时钟区域');
+          emitDiagnostic({
+            type: 'ocr-pass',
+            at: Date.now(),
+            durationMs,
+            hidden,
+            found: false,
+            seconds: null,
+            confidence: null,
+            variant: null,
+            rawText: '',
+            phase: 'no-reading',
+            accepted: false,
+            reason: 'no-reading',
+            rejectReason: null,
+          });
         } else {
           const result = trackerRef.current.push(
             reading.seconds,
@@ -162,6 +182,21 @@ export function useOcrClock({
             reading.confidence,
           );
           const rawText = reading.rawText.replace(/\s+/g, ' ').trim().slice(0, 28);
+          emitDiagnostic({
+            type: 'ocr-pass',
+            at: Date.now(),
+            durationMs,
+            hidden,
+            found: true,
+            seconds: reading.seconds,
+            confidence: Math.round(reading.confidence),
+            variant: reading.variant,
+            rawText,
+            phase: result.phase,
+            accepted: result.accepted,
+            reason: result.reason,
+            rejectReason: result.rejectReason ?? null,
+          });
 
           if (result.accepted && result.phase === 'locked' && result.seconds !== null) {
             if (result.matchStarted) onGameStartRef.current?.();
@@ -218,6 +253,13 @@ export function useOcrClock({
       } catch (error) {
         console.error('[resonance] OCR failure', error);
         engineReady = false;
+        emitDiagnostic({
+          type: 'ocr-error',
+          at: Date.now(),
+          durationMs: Math.max(0, Math.round(performance.now() - passStartedAt)),
+          hidden: document.hidden,
+          message: String(error),
+        });
         if (!cancelled) {
           setStatus((previous) => ({
             ...previous,

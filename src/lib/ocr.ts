@@ -2,6 +2,7 @@ import type { Worker } from 'tesseract.js';
 import { createWorker, OEM, PSM } from 'tesseract.js';
 import type { Roi } from '../types';
 import { MIN_OCR_CONFIDENCE } from './clockTracker';
+import { emitDiagnostic } from './diagnostics';
 import { parseClockText } from './time';
 
 export type PreprocessVariant = 'binary' | 'gray';
@@ -68,10 +69,20 @@ async function createOcrWorker(): Promise<Worker> {
 export function ensureOcrWorker(listener?: (event: OcrProgress) => void): Promise<Worker> {
   if (listener) progressListener = listener;
   if (!workerPromise) {
-    workerPromise = createOcrWorker().catch((error) => {
-      workerPromise = null;
-      throw error;
-    });
+    const startedAt = performance.now();
+    workerPromise = createOcrWorker()
+      .then((worker) => {
+        emitDiagnostic({
+          type: 'ocr-worker-ready',
+          at: Date.now(),
+          durationMs: Math.max(0, Math.round(performance.now() - startedAt)),
+        });
+        return worker;
+      })
+      .catch((error) => {
+        workerPromise = null;
+        throw error;
+      });
   }
   return workerPromise;
 }
