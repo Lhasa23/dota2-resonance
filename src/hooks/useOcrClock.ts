@@ -24,6 +24,13 @@ export const OCR_CONFIRM_INTERVAL_MS = 350;
 /** Tick the locally interpolated clock at sub-second resolution between OCR passes. */
 export const OCR_TICK_INTERVAL_MS = 250;
 /**
+ * After the first lock (or first lock after a resync/next-match countdown),
+ * let React commit the raw OCR reading and run the reminder effect before the
+ * ticker catches up to "now". Without this, a slow locking pass can go
+ * 00:07 -> 00:09 in one render and skip the 00:05 cue's 4s window.
+ */
+export const OCR_FIRST_CLOCK_SETTLE_MS = 1000;
+/**
  * How long the locked clock may extrapolate from its last confirmed reading
  * while OCR keeps misreading the HUD. Real sessions showed 20-208s of
  * consecutive misreads; the game clock still advances in real time during
@@ -100,6 +107,7 @@ export function useOcrClock({
     let anchorSeconds: number | null = null;
     let anchorAt = 0;
     let lastPublished: number | null = null;
+    let holdTickerUntil = 0;
 
     const publish = (seconds: number | null) => {
       if (seconds === lastPublished) return;
@@ -112,8 +120,10 @@ export function useOcrClock({
     // window. The extrapolation is capped so a blind OCR loop never drifts
     // indefinitely from the last confirmed game clock.
     const ticker = window.setInterval(() => {
+      const now = performance.now();
+      if (now < holdTickerUntil) return;
       if (anchorSeconds === null) return;
-      const elapsedMs = performance.now() - anchorAt;
+      const elapsedMs = now - anchorAt;
       if (elapsedMs > OCR_EXTRAPOLATION_LIMIT_MS) return;
       publish(anchorSeconds + Math.floor(elapsedMs / 1000));
     }, OCR_TICK_INTERVAL_MS);
@@ -267,10 +277,13 @@ export function useOcrClock({
             // While OCR was busy the game clock kept moving. Keep the reading
             // itself for the first publication so a slow locking pass cannot
             // jump straight over an early 4s reminder window (e.g. 00:05);
-            // the interpolation ticker catches up to "now" right afterwards.
+            // the interpolation ticker catches up to "now" once that reading
+            // has had a chance to render and dispatch its reminders.
+            const firstPublication = lastPublished === null;
+            if (firstPublication) holdTickerUntil = completedAt + OCR_FIRST_CLOCK_SETTLE_MS;
             const compensated =
               result.seconds + Math.floor(Math.max(0, completedAt - passStartedAt) / 1000);
-            publish(lastPublished === null ? result.seconds : compensated);
+            publish(firstPublication ? result.seconds : compensated);
             setStatus({
               phase: 'locked',
               message: '已锁定 · 本地 OCR',

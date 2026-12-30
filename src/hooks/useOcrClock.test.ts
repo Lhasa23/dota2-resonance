@@ -435,6 +435,7 @@ describe('useOcrClock', () => {
 
     await advanceUntil(() => result.current.status.phase === 'locked', 10000);
     expect(onReading.mock.calls.at(-1)?.[0]).toBe(602);
+    readMock.mockImplementation(async () => null);
     const callsAtLock = onReading.mock.calls.length;
     await advance(500);
     expect(onReading.mock.calls.length).toBe(callsAtLock);
