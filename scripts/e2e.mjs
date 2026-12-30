@@ -569,6 +569,16 @@ try {
       await page.getByRole('button', { name: /捕获 Dota 2 窗口/ }).click();
       await page.waitForSelector('.dashboard-shell', { timeout: 15000 });
       await page.waitForSelector('.capture-card');
+      await page.waitForFunction(
+        () => {
+          const video = document.querySelector('.capture-video');
+          return Boolean(
+            video && video.readyState >= 1 && video.videoWidth > 0 && video.videoHeight > 0,
+          );
+        },
+        undefined,
+        { timeout: 10000 },
+      );
       assert.match(await page.locator('.mode-badge').innerText(), /LIVE · 窗口捕获/);
       const first = await page.evaluate(() => {
         const video = document.querySelector('.capture-video');
@@ -606,6 +616,16 @@ try {
 
       await page.getByRole('button', { name: /捕获 Dota 2 窗口/ }).click();
       await page.waitForSelector('.capture-card', { timeout: 15000 });
+      await page.waitForFunction(
+        () => {
+          const video = document.querySelector('.capture-video');
+          return Boolean(
+            video && video.readyState >= 1 && video.videoWidth > 0 && video.videoHeight > 0,
+          );
+        },
+        undefined,
+        { timeout: 10000 },
+      );
       const second = await page.evaluate(() => {
         const video = document.querySelector('.capture-video');
         const track = video?.srcObject?.getVideoTracks?.()[0];
