@@ -88,6 +88,6 @@ export interface ClockStatus {
   failedReads: number;
 }
 
-export const DEFAULT_ROI: Roi = { x: 0.43, y: 0, w: 0.14, h: 0.05 };
+export const DEFAULT_ROI: Roi = { x: 0.455, y: 0, w: 0.09, h: 0.05 };
 
 export const MIN_ROI_SIZE = 0.025;

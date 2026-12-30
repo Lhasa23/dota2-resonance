@@ -16,6 +16,12 @@ export type DiagnosticEvent =
       confidence: number | null;
       variant: string | null;
       rawText: string;
+      /** Raw text returned by each preprocessing variant, even when parsing failed. */
+      attempts?: Array<{
+        variant: string;
+        rawText: string;
+        confidence: number;
+      }>;
       phase: string;
       accepted: boolean;
       reason: string;

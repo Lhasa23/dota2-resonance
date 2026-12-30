@@ -2,6 +2,7 @@ import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { ClockTracker } from '../lib/clockTracker';
 import { emitDiagnostic } from '../lib/diagnostics';
 import {
+  type ClockOcrAttempt,
   ensureOcrWorker,
   type OcrProgress,
   readClockFromVideo,
@@ -182,10 +183,27 @@ export function useOcrClock({
         }
 
         passStartedAt = performance.now();
-        const reading = await readClockFromVideo(video, roiRef.current, cropCanvas, outCanvas);
+        const attempts: ClockOcrAttempt[] = [];
+        const reading = await readClockFromVideo(
+          video,
+          roiRef.current,
+          cropCanvas,
+          outCanvas,
+          (attempt) => attempts.push(attempt),
+        );
         if (cancelled) return;
         const durationMs = Math.max(0, Math.round(performance.now() - passStartedAt));
         const hidden = document.hidden;
+        const attemptDiagnostics = attempts.map((attempt) => ({
+          variant: attempt.variant,
+          rawText: attempt.text.replace(/\s+/g, ' ').trim().slice(0, 120),
+          confidence: Math.round(attempt.confidence),
+        }));
+        const attemptText = attemptDiagnostics
+          .map((attempt) => attempt.rawText)
+          .filter(Boolean)
+          .join(' | ')
+          .slice(0, 160);
 
         if (!reading) {
           noteFailure('未找到时钟 · 请框选顶部中央的时钟区域');
@@ -198,7 +216,8 @@ export function useOcrClock({
             seconds: null,
             confidence: null,
             variant: null,
-            rawText: '',
+            rawText: attemptText,
+            attempts: attemptDiagnostics,
             phase: 'no-reading',
             accepted: false,
             reason: 'no-reading',
@@ -221,6 +240,7 @@ export function useOcrClock({
             confidence: Math.round(reading.confidence),
             variant: reading.variant,
             rawText,
+            attempts: attemptDiagnostics,
             phase: result.phase,
             accepted: result.accepted,
             reason: result.reason,

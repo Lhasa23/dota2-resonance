@@ -28,12 +28,24 @@ export interface ParsedClock {
   explicitSeparator: boolean;
 }
 
+export interface ParseClockOptions {
+  /**
+   * Accept two space-separated digit groups such as "05 36" without a colon.
+   * Manual input keeps this enabled. OCR disables it because HUD scores and
+   * other timers can produce the same shape (e.g. "2 20").
+   */
+  allowSpacedGroups?: boolean;
+}
+
 /**
  * Parse a flexible clock string and report whether an explicit separator was
  * present. Explicit forms are much less ambiguous on a busy game HUD; the
  * caller can trust them even when Tesseract's confidence is unreliable.
  */
-export function parseClockCandidate(input: string): ParsedClock | null {
+export function parseClockCandidate(
+  input: string,
+  options: ParseClockOptions = {},
+): ParsedClock | null {
   if (!input) return null;
   const text = input
     .replace(/[：﹕]/g, ':')
@@ -64,10 +76,12 @@ export function parseClockCandidate(input: string): ParsedClock | null {
   }
 
   // If the colon was lost, only trust a single compact 3–4 digit clock or
-  // exactly two digit groups such as "05 36". Multi-group OCR fragments like
-  // "17 0 0" (scores plus clock) or "0 5 0 3" are too ambiguous.
+  // (for manual input) exactly two digit groups such as "05 36". Multi-group
+  // OCR fragments like "17 0 0" (scores plus clock) or "0 5 0 3" are too
+  // ambiguous. OCR disables the spaced-group form entirely.
   const compact = text.replace(/ /g, '');
-  const compactShape = /^\d{3,4}$/.test(text) || /^\d{1,3} \d{2}$/.test(text);
+  const compactShape =
+    /^\d{3,4}$/.test(text) || ((options.allowSpacedGroups ?? true) && /^\d{1,3} \d{2}$/.test(text));
   if (compactShape && /^\d{3,4}$/.test(compact)) {
     const seconds = Number(compact.slice(-2));
     const minutes = Number(compact.slice(0, -2));

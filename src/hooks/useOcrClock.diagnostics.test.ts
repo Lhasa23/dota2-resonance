@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import type { Worker } from 'tesseract.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DiagnosticEvent } from '../lib/diagnostics';
-import type { OcrReading } from '../lib/ocr';
+import type { ClockOcrAttempt, OcrReading } from '../lib/ocr';
 import { ensureOcrWorker, readClockFromVideo } from '../lib/ocr';
 import { useOcrClock } from './useOcrClock';
 
@@ -71,7 +71,7 @@ describe('useOcrClock diagnostics', () => {
 
   it('records raw OCR attempt text when no clock can be parsed, so missing minutes are diagnosable', async () => {
     readMock.mockImplementationOnce(
-      async (_video, _roi, _crop, _out, onAttempt?: (attempt: unknown) => void) => {
+      async (_video, _roi, _crop, _out, onAttempt?: (attempt: ClockOcrAttempt) => void) => {
         onAttempt?.({ variant: 'binary', text: '2 20', confidence: 80 });
         onAttempt?.({ variant: 'gray', text: '17 3', confidence: 40 });
         return null;
