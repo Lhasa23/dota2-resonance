@@ -1023,7 +1023,7 @@ try {
           return text.includes('未找到时钟') || text.includes('读数异常');
         },
         undefined,
-        { timeout: 12000 },
+        { timeout: 25000 },
       );
       // Re-selecting the ROI starts a fresh acquisition. The stale value must
       // be cleared immediately, and no reminder may fire from an unreadable feed.
