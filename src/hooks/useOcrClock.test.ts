@@ -414,4 +414,31 @@ describe('useOcrClock', () => {
     await advanceUntil(() => result.current.status.phase === 'locked', 10000);
     expect(publishedNumbers(onReading)[0]).toBe(602);
   });
+
+  it('gives the first locked reading time to render before the ticker catches up', async () => {
+    const values = [600, 601, 602];
+    const delays = [0, 1500, 3000];
+    let call = 0;
+    readMock.mockImplementation(async () => {
+      const value = values[call] ?? 603;
+      const delay = delays[call] ?? 0;
+      call += 1;
+      if (delay > 0) {
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, delay);
+        });
+      }
+      return reading(value);
+    });
+    const onReading = vi.fn();
+    const { result } = renderHook(() => useOcrClock({ active: true, videoRef, roi, onReading }));
+
+    await advanceUntil(() => result.current.status.phase === 'locked', 10000);
+    expect(onReading.mock.calls.at(-1)?.[0]).toBe(602);
+    const callsAtLock = onReading.mock.calls.length;
+    await advance(500);
+    expect(onReading.mock.calls.length).toBe(callsAtLock);
+    await advance(1000);
+    expect(onReading.mock.calls.at(-1)?.[0] as number).toBeGreaterThanOrEqual(605);
+  });
 });
