@@ -139,7 +139,7 @@ E2E 使用已安装的 Chrome/Edge（可用 `CHROME_PATH` 覆盖路径），无�
 6. OCR 区域校准：框选不可读区域时立即清空时钟并保持为空，重置区域后重新确认并恢复识别；
 7. 390 / 768 / 1280 宽度下首页与仪表盘无横向溢出。
 
-当前覆盖率：语句 95.14%、分支 89.2%、函数 100%、行 97.89%。GitHub Actions 工作流 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) 在 Ubuntu 上执行 lint、类型检查、测试覆盖率与构建，在 Windows 上执行浏览器 E2E；E2E 失败时上传截图与 trace 产物。
+当前覆盖率：语句 95.14%、分支 89.2%、函数 100%、行 97.89%。统计范围是 5 个核心 `lib` 模块（`schedule`、`clockTracker`、`time`、`storage`、`customRules`）和 2 个 Hook（`useOcrClock`、`useMiniPlayer`），**不是整个仓库的行覆盖率**；App 提醒分发、OCR 预处理、音频与演示画面目前由其他测试或 E2E 覆盖。GitHub Actions 工作流 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) 在 Ubuntu 上执行 lint、类型检查、测试覆盖率与构建，在 Windows 上执行浏览器 E2E；E2E 失败时上传截图与 trace 产物。
 
 构建产物约 23 MB（主要是随应用分发的 OCR WASM 与模型），运行时不需要 `node_modules`。
 
