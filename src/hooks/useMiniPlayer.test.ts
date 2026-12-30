@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BUILTIN_RULES, DEFAULT_ALERT_SETTINGS } from '../data/rules';
+import { LIGHT_THEME } from '../lib/theme';
 import type { AlertInstance, AlertSettings, TimerRule } from '../types';
 import { useMiniPlayer } from './useMiniPlayer';
 
@@ -188,6 +189,28 @@ describe('useMiniPlayer async safety', () => {
 });
 
 describe('useMiniPlayer rendering', () => {
+  it('injects a light PiP stylesheet that respects reduced motion and avoids dark leftovers', async () => {
+    const { pip } = await openPlayer();
+    const style = pip.doc.head.querySelector('style')?.textContent ?? '';
+    expect(style).toMatch(/color-scheme:\s*light/);
+    expect(style).not.toMatch(/color-scheme:\s*dark/);
+    expect(style).toContain('@media (prefers-reduced-motion: reduce)');
+    for (const legacy of ['#0f0a19', '#100b1b', '#fff9ee', '#f2bd6b', '#f5eddf']) {
+      expect(style).not.toContain(legacy);
+    }
+    for (const token of [
+      LIGHT_THEME.background,
+      LIGHT_THEME.surface,
+      LIGHT_THEME.text,
+      LIGHT_THEME.muted,
+      LIGHT_THEME.accent,
+      LIGHT_THEME.danger,
+      LIGHT_THEME.focus,
+    ]) {
+      expect(style).toContain(token);
+    }
+  });
+
   it('renders waiting, all-disabled and no-upcoming states', async () => {
     const { result, rerender, pip } = await openPlayer({ ...defaultProps, clockSeconds: null });
     const doc = pip.doc;
