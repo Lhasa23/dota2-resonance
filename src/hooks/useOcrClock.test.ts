@@ -35,9 +35,31 @@ async function advance(ms: number) {
   });
 }
 
+async function advanceUntil(condition: () => boolean, maxMs = 10000, stepMs = 50) {
+  let elapsed = 0;
+  while (!condition() && elapsed < maxMs) {
+    await advance(stepMs);
+    elapsed += stepMs;
+  }
+  expect(condition()).toBe(true);
+  return elapsed;
+}
+
+/** Builds an OCR reader whose value advances with fake wall-clock time. */
+function liveClock(baseSeconds: number) {
+  const startedAt = performance.now();
+  return () => reading(baseSeconds + Math.floor((performance.now() - startedAt) / 1000));
+}
+
+function publishedNumbers(onReading: ReturnType<typeof vi.fn>): number[] {
+  return onReading.mock.calls
+    .map((call) => call[0] as number | null)
+    .filter((value): value is number => value !== null);
+}
+
 beforeEach(() => {
   vi.useFakeTimers({
-    toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'],
+    toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'performance'],
   });
   readMock.mockReset();
   workerMock.mockClear();
@@ -48,20 +70,32 @@ afterEach(() => {
 });
 
 describe('useOcrClock', () => {
-  it('waits a poll interval between passes to leave CPU and GPU headroom', async () => {
-    readMock.mockImplementation(async () => reading(336));
-    renderHook(() => useOcrClock({ active: true, videoRef, roi, onReading: vi.fn() }));
+  it('confirms a fresh clock faster than the steady-state poll interval, then backs off', async () => {
+    const live = liveClock(600);
+    readMock.mockImplementation(async () => live());
+    const { result } = renderHook(() =>
+      useOcrClock({ active: true, videoRef, roi, onReading: vi.fn() }),
+    );
 
     await advance(1);
     expect(readMock).toHaveBeenCalledTimes(1);
-    await advance(POLL - 100);
+    expect(result.current.status.phase).toBe('acquiring');
+
+    await advance(200);
     expect(readMock).toHaveBeenCalledTimes(1);
-    await advance(101);
+    await advance(250);
     expect(readMock).toHaveBeenCalledTimes(2);
+
+    await advanceUntil(() => result.current.status.phase === 'locked');
+    const callsAtLock = readMock.mock.calls.length;
+    await advance(POLL - 100);
+    expect(readMock).toHaveBeenCalledTimes(callsAtLock);
+    await advance(101);
+    expect(readMock).toHaveBeenCalledTimes(callsAtLock + 1);
   });
 
   it('holds the scheduler silent through pre-game countdown, then starts on the horn', async () => {
-    const queue: Array<OcrReading | null> = [90, 89, 88, 0, 0, 1, 2, 3].map((seconds) =>
+    const queue: Array<OcrReading | null> = [90, 89, 88, 0, 0, 1, 1, 2, 2, 3, 3, 4].map((seconds) =>
       reading(seconds),
     );
     readMock.mockImplementation(async () => queue.shift() ?? null);
@@ -81,7 +115,7 @@ describe('useOcrClock', () => {
     expect(onReading).toHaveBeenLastCalledWith(null);
     expect(result.current.status.phase).toBe('acquiring');
 
-    await advance(POLL); // 89
+    await advance(350); // 89
     expect(result.current.status).toMatchObject({
       phase: 'pregame',
       message: '赛前倒计时 · 号角后自动计时',
@@ -97,10 +131,7 @@ describe('useOcrClock', () => {
     expect(result.current.status.phase).toBe('acquiring');
     expect(onGameStart).not.toHaveBeenCalled();
 
-    await advance(POLL); // 2
-    expect(result.current.status.phase).toBe('acquiring');
-    await advance(POLL); // 3 -> confirmed
-
+    await advanceUntil(() => result.current.status.phase === 'locked');
     expect(result.current.status).toMatchObject({
       phase: 'locked',
       message: '已锁定 · 本地 OCR',
@@ -124,15 +155,15 @@ describe('useOcrClock', () => {
     readMock.mockImplementation(async () => queue.shift() ?? null);
     act(() => result.current.resync());
     await advance(1);
-    await advance(POLL);
-    await advance(POLL);
+    await advanceUntil(() => result.current.status.phase === 'locked');
 
     expect(result.current.status).toMatchObject({
       phase: 'locked',
       message: '已锁定 · 本地 OCR',
     });
     expect(onReading).toHaveBeenLastCalledWith(337);
-    expect(onReading.mock.calls.filter(([value]) => value !== null)).toEqual([[337]]);
+    expect(publishedNumbers(onReading)).toEqual([337]);
+    expect(onReading.mock.calls.filter(([value]) => value === null)).toHaveLength(2);
   });
 
   it('does nothing while inactive', async () => {
@@ -170,87 +201,80 @@ describe('useOcrClock', () => {
   });
 
   it('keeps a locked clock across a single failed frame and low-confidence samples', async () => {
-    const queue: Array<OcrReading | null> = [
-      reading(600),
-      reading(600),
-      reading(601),
-      reading(601),
-      null,
-      reading(602, 10),
-      reading(602),
-    ];
-    readMock.mockImplementation(async () => queue.shift() ?? null);
+    const live = liveClock(600);
+    let mode: 'ok' | 'missing' | 'low' = 'ok';
+    readMock.mockImplementation(async () => {
+      if (mode === 'missing') return null;
+      if (mode === 'low') return reading(live().seconds, 10);
+      return live();
+    });
     const onReading = vi.fn();
     const { result } = renderHook(() => useOcrClock({ active: true, videoRef, roi, onReading }));
-    await advance(1);
-    await advance(POLL);
-    await advance(POLL);
-    await advance(POLL);
+    await advanceUntil(() => result.current.status.phase === 'locked');
     expect(result.current.status.phase).toBe('locked');
-    expect(onReading).toHaveBeenLastCalledWith(601);
+    const atLock = onReading.mock.calls.at(-1)?.[0] as number;
 
-    await advance(POLL); // one missing frame while healthy remains silent
+    mode = 'missing';
+    await advance(POLL);
     expect(result.current.status.phase).toBe('locked');
-    await advance(POLL); // low confidence is ignored, not published
+
+    mode = 'low';
+    await advance(POLL);
     expect(result.current.status.phase).toBe('locked');
-    expect(onReading).toHaveBeenLastCalledWith(601);
-    await advance(POLL); // valid frame continues normally
+    expect(result.current.status.message).toBe('已锁定 · 本地 OCR');
+
+    mode = 'ok';
+    await advance(POLL);
     expect(result.current.status.phase).toBe('locked');
-    expect(onReading).toHaveBeenLastCalledWith(602);
+    expect(onReading.mock.calls.at(-1)?.[0]).toBe(live().seconds);
+    expect(publishedNumbers(onReading).every((value) => value >= atLock)).toBe(true);
   });
 
   it('reports sustained rejected jumps as an anomaly and recovers on a valid frame', async () => {
-    const queue: Array<OcrReading | null> = [
-      ...[600, 600, 601, 601, 601, 601].map((seconds) => reading(seconds)),
-      ...Array.from({ length: 8 }, () => reading(700)),
-      reading(602),
-    ];
-    readMock.mockImplementation(async () => queue.shift() ?? null);
+    const live = liveClock(600);
+    let jumping = false;
+    readMock.mockImplementation(async () => {
+      const value = live();
+      return jumping ? reading(value.seconds + 600) : value;
+    });
     const onReading = vi.fn();
     const { result } = renderHook(() => useOcrClock({ active: true, videoRef, roi, onReading }));
-    await advance(1);
-    for (let index = 0; index < 5; index += 1) await advance(POLL);
-    expect(result.current.status.phase).toBe('locked');
+    await advanceUntil(() => result.current.status.phase === 'locked');
 
-    for (let index = 0; index < 8; index += 1) await advance(POLL);
+    jumping = true;
+    await advance(POLL * 4);
     expect(result.current.status).toMatchObject({ phase: 'searching' });
     expect(result.current.status.message).toContain('读数异常');
-    expect(onReading).toHaveBeenLastCalledWith(601);
 
+    jumping = false;
     await advance(POLL);
     expect(result.current.status.phase).toBe('locked');
-    expect(onReading).toHaveBeenLastCalledWith(602);
+    expect(onReading.mock.calls.at(-1)?.[0]).toBe(live().seconds);
   });
 
   it('clears a published clock when a new pre-game countdown is detected after a match', async () => {
-    const queue: Array<OcrReading | null> = [
-      ...[600, 600, 601, 601, 601, 601].map((seconds) => reading(seconds)),
-      reading(90),
-      reading(89),
-    ];
-    readMock.mockImplementation(async () => queue.shift() ?? null);
+    const live = liveClock(600);
+    let countdown: number | null = null;
+    readMock.mockImplementation(async () => {
+      if (countdown !== null) return reading(countdown--);
+      return live();
+    });
     const onReading = vi.fn();
     const onGameStart = vi.fn();
     const { result } = renderHook(() =>
       useOcrClock({ active: true, videoRef, roi, onReading, onGameStart }),
     );
-    await advance(1);
-    for (let index = 0; index < 5; index += 1) await advance(POLL);
-    expect(result.current.status.phase).toBe('locked');
+    await advanceUntil(() => result.current.status.phase === 'locked');
+    const atLock = onReading.mock.calls.at(-1)?.[0] as number;
 
+    countdown = 90;
     await advance(POLL); // first low clock sample only starts the candidate
     expect(result.current.status.phase).toBe('locked');
-    expect(onReading).toHaveBeenLastCalledWith(601);
     await advance(POLL); // second confirmation enters countdown
     expect(result.current.status).toMatchObject({ phase: 'pregame', countdown: 89 });
     expect(onReading).toHaveBeenLastCalledWith(null);
     expect(onGameStart).not.toHaveBeenCalled();
-    expect(onReading.mock.calls.filter(([value]) => value !== null)).toEqual([
-      [601],
-      [601],
-      [601],
-      [601],
-    ]);
+    expect(publishedNumbers(onReading).every((value) => value >= atLock)).toBe(true);
   });
 
   it('surfaces an OCR engine error, retries, and locks once readings return', async () => {
@@ -267,8 +291,7 @@ describe('useOcrClock', () => {
     expect(result.current.status.message).toContain('识别引擎出错');
 
     await advance(1600); // automatic retry begins
-    await advance(POLL);
-    await advance(POLL);
+    await advanceUntil(() => result.current.status.phase === 'locked');
     expect(result.current.status.phase).toBe('locked');
     expect(onReading).toHaveBeenLastCalledWith(337);
   });
@@ -279,7 +302,7 @@ describe('useOcrClock', () => {
     const onReading = vi.fn();
     const { result } = renderHook(() => useOcrClock({ active: true, videoRef, roi, onReading }));
     await advance(1); // 90 -> acquiring
-    await advance(POLL); // 89 -> pregame
+    await advance(350); // 89 -> pregame
     expect(result.current.status).toMatchObject({ phase: 'pregame', countdown: 89 });
 
     await advance(POLL); // low-confidence 88 must not erase the countdown
@@ -293,42 +316,45 @@ describe('useOcrClock', () => {
   });
 
   it('resets fired-match state when a new countdown resumes after a long gap at the horn', async () => {
-    const queue = [600, 600, 601, 601, 601, 601, 90, 89, 12, 13, 14, 15, 16, 17, 18, 19].map(
-      (seconds) => reading(seconds),
-    );
-    readMock.mockImplementation(async () => queue.shift() ?? null);
+    const live = liveClock(600);
+    let afterGap = false;
+    const queue = [90, 89, 12, 13, 14, 15, 16, 17, 18, 19, 20].map((seconds) => reading(seconds));
+    readMock.mockImplementation(async () => (afterGap ? (queue.shift() ?? null) : live()));
     const onReading = vi.fn();
     const onGameStart = vi.fn();
     const { result } = renderHook(() =>
       useOcrClock({ active: true, videoRef, roi, onReading, onGameStart }),
     );
-    await advance(1);
-    for (let index = 0; index < 5; index += 1) await advance(POLL);
-    expect(result.current.status.phase).toBe('locked');
-    expect(onReading).toHaveBeenLastCalledWith(601);
+    await advanceUntil(() => result.current.status.phase === 'locked');
 
-    await advance(POLL); // 90: candidate
-    expect(result.current.status.phase).toBe('locked');
-    await advance(POLL); // 89: confirmed new countdown
-    expect(result.current.status).toMatchObject({ phase: 'pregame', countdown: 89 });
+    afterGap = true;
+    await advanceUntil(() => result.current.status.phase === 'pregame');
     expect(onReading).toHaveBeenLastCalledWith(null);
     expect(onGameStart).not.toHaveBeenCalled();
 
     // OCR stalls through the horn; 0:12 looks like a lower countdown value,
     // then the following increases trigger recovery and a fresh lock.
-    for (let index = 0; index < 8; index += 1) await advance(POLL);
-    expect(result.current.status.phase).toBe('locked');
+    await advanceUntil(() => result.current.status.phase === 'locked');
     expect(onGameStart).toHaveBeenCalledTimes(1);
-    expect(onReading).toHaveBeenLastCalledWith(19);
-    expect(onReading.mock.calls.filter(([value]) => value !== null)).toEqual([
-      [601],
-      [601],
-      [601],
-      [601],
-      [16],
-      [17],
-      [18],
-      [19],
-    ]);
+    expect(onReading.mock.calls.at(-1)?.[0] as number).toBeGreaterThanOrEqual(15);
+  });
+
+  it('keeps the clock advancing between OCR passes, but stops extrapolating when readings stay missing', async () => {
+    const live = liveClock(600);
+    readMock.mockImplementation(async () => live());
+    const onReading = vi.fn();
+    const { result } = renderHook(() => useOcrClock({ active: true, videoRef, roi, onReading }));
+    await advanceUntil(() => result.current.status.phase === 'locked');
+    const lockedAt = onReading.mock.calls.at(-1)?.[0] as number;
+
+    readMock.mockImplementation(async () => null);
+    await advance(2000);
+    expect(publishedNumbers(onReading).at(-1)).toBeGreaterThanOrEqual(lockedAt + 1);
+
+    await advance(20000);
+    const finalValue = publishedNumbers(onReading).at(-1) ?? lockedAt;
+    expect(result.current.status.phase).toBe('searching');
+    expect(finalValue).toBeLessThanOrEqual(lockedAt + 8);
+    expect(finalValue).toBeGreaterThanOrEqual(lockedAt + 1);
   });
 });
