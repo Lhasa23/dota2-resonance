@@ -20,11 +20,20 @@ describe('recognizeClockVariants', () => {
     expect(recognize).toHaveBeenCalledTimes(1);
   });
 
-  it('tries grayscale when binary parses but confidence is below the threshold', async () => {
+  it('treats an explicit-separator clock as trustworthy even when Tesseract confidence is low', async () => {
+    const render = renderer();
+    const recognize = vi.fn(async () => ({ text: '05:36', confidence: 0 }));
+    const result = await recognizeClockVariants(['binary', 'gray'], render, recognize);
+    expect(result).toMatchObject({ seconds: 336, variant: 'binary', confidence: 35 });
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(recognize).toHaveBeenCalledTimes(1);
+  });
+
+  it('tries grayscale when a low-confidence reading has no explicit separator', async () => {
     const render = renderer();
     const recognize = vi.fn(async (canvas: HTMLCanvasElement) =>
       canvas === canvases.binary
-        ? { text: '05:36', confidence: 20 }
+        ? { text: '536', confidence: 20 }
         : { text: '05:37', confidence: 88 },
     );
     const result = await recognizeClockVariants(['binary', 'gray'], render, recognize);
@@ -39,7 +48,7 @@ describe('recognizeClockVariants', () => {
       renderer(),
       vi.fn(async (canvas: HTMLCanvasElement) =>
         canvas === canvases.binary
-          ? { text: '05:36', confidence: 20 }
+          ? { text: '536', confidence: 20 }
           : { text: 'not a clock', confidence: 0 },
       ),
     );
@@ -50,8 +59,8 @@ describe('recognizeClockVariants', () => {
       renderer(),
       vi.fn(async (canvas: HTMLCanvasElement) =>
         canvas === canvases.binary
-          ? { text: '05:36', confidence: 30 }
-          : { text: '05:37', confidence: 10 },
+          ? { text: '536', confidence: 30 }
+          : { text: '537', confidence: 10 },
       ),
     );
     expect(second).toMatchObject({ seconds: 336, variant: 'binary', confidence: 30 });

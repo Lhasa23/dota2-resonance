@@ -32,6 +32,7 @@ describe('parseClockText', () => {
     ['31.49', 1909],
     ['1:05:36', 3936],
     ['12 05:36 7', 336],
+    ['05 36', 336],
     ['0536', 336],
     ['536', 336],
     ['6036', 3636],
@@ -41,12 +42,21 @@ describe('parseClockText', () => {
     expect(parseClockText(input)).toBe(expected);
   });
 
-  it.each(['', 'abc', '05:76', '1:99:00', '12345', '1:70:00', '05:3', '99999'])(
-    'rejects %j',
-    (input) => {
-      expect(parseClockText(input)).toBeNull();
-    },
-  );
+  it.each([
+    '',
+    'abc',
+    '05:76',
+    '1:99:00',
+    '12345',
+    '1:70:00',
+    '05:3',
+    '99999',
+    '17 0 0',
+    '0 5 0 3',
+    '5 0 9',
+  ])('rejects %j', (input) => {
+    expect(parseClockText(input)).toBeNull();
+  });
 });
 
 describe('parseDurationInput', () => {

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import { BUILTIN_RULES, DEFAULT_ALERT_SETTINGS } from './data/rules';
@@ -10,6 +10,12 @@ vi.mock('./lib/audio', () => ({
   speakAlert: vi.fn(),
   stopSpeech: vi.fn(),
   unlockAudio: vi.fn(),
+}));
+
+vi.mock('./lib/ocr', () => ({
+  ensureOcrWorker: vi.fn(async () => ({})),
+  readClockFromVideo: vi.fn(),
+  setOcrProgressListener: vi.fn(),
 }));
 
 const STORAGE_KEY = 'dota2-resonance:v1';
@@ -110,5 +116,35 @@ describe('App alert dispatch', () => {
     expect(chime).toHaveBeenCalledWith(10);
     expect(speech).toHaveBeenCalledTimes(1);
     expect(speech.mock.calls[0][0]).toBe('10秒后，测试B；20秒后，测试A。');
+  });
+});
+
+describe('capture resource constraints', () => {
+  it('requests a low-frame-rate capture stream to keep game frame rate headroom', async () => {
+    const getDisplayMedia = vi.fn(async () => ({
+      getVideoTracks: () => [],
+      getTracks: () => [],
+    }));
+    const previous = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices');
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getDisplayMedia },
+    });
+    try {
+      render(<App />);
+      fireEvent.click(screen.getByRole('button', { name: /捕获 Dota 2 窗口/ }));
+      await waitFor(() => expect(getDisplayMedia).toHaveBeenCalledTimes(1));
+      const constraints = getDisplayMedia.mock.calls[0][0] as {
+        video?: { frameRate?: { ideal?: number; max?: number } };
+      };
+      expect(constraints.video?.frameRate?.ideal).toBeLessThanOrEqual(5);
+      expect(constraints.video?.frameRate?.max).toBeLessThanOrEqual(5);
+    } finally {
+      if (previous) {
+        Object.defineProperty(navigator, 'mediaDevices', previous);
+      } else {
+        delete (navigator as unknown as { mediaDevices?: unknown }).mediaDevices;
+      }
+    }
   });
 });

@@ -3,7 +3,7 @@ import type { Worker } from 'tesseract.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OcrReading } from '../lib/ocr';
 import { ensureOcrWorker, readClockFromVideo } from '../lib/ocr';
-import { useOcrClock } from './useOcrClock';
+import { OCR_POLL_INTERVAL_MS, useOcrClock } from './useOcrClock';
 
 vi.mock('../lib/ocr', () => ({
   ensureOcrWorker: vi.fn(
@@ -18,6 +18,7 @@ vi.mock('../lib/ocr', () => ({
 
 const readMock = vi.mocked(readClockFromVideo);
 const workerMock = vi.mocked(ensureOcrWorker);
+const POLL = OCR_POLL_INTERVAL_MS;
 
 function reading(seconds: number, confidence = 95): OcrReading {
   return { seconds, rawText: '00:00', confidence, variant: 'binary' };
@@ -47,8 +48,20 @@ afterEach(() => {
 });
 
 describe('useOcrClock', () => {
+  it('waits a poll interval between passes to leave CPU and GPU headroom', async () => {
+    readMock.mockImplementation(async () => reading(336));
+    renderHook(() => useOcrClock({ active: true, videoRef, roi, onReading: vi.fn() }));
+
+    await advance(1);
+    expect(readMock).toHaveBeenCalledTimes(1);
+    await advance(POLL - 100);
+    expect(readMock).toHaveBeenCalledTimes(1);
+    await advance(101);
+    expect(readMock).toHaveBeenCalledTimes(2);
+  });
+
   it('holds the scheduler silent through pre-game countdown, then starts on the horn', async () => {
-    const queue: Array<OcrReading | null> = [90, 89, 88, 0, 0, 1, 2, 3, 4, 5, 6].map((seconds) =>
+    const queue: Array<OcrReading | null> = [90, 89, 88, 0, 0, 1, 2, 3].map((seconds) =>
       reading(seconds),
     );
     readMock.mockImplementation(async () => queue.shift() ?? null);
@@ -68,35 +81,32 @@ describe('useOcrClock', () => {
     expect(onReading).toHaveBeenLastCalledWith(null);
     expect(result.current.status.phase).toBe('acquiring');
 
-    await advance(250); // 89
+    await advance(POLL); // 89
     expect(result.current.status).toMatchObject({
       phase: 'pregame',
       message: '赛前倒计时 · 号角后自动计时',
       countdown: 89,
     });
-    await advance(250); // 88
+    await advance(POLL); // 88
     expect(result.current.status.countdown).toBe(88);
-    await advance(250); // 0
+    await advance(POLL); // 0
     expect(result.current.status.phase).toBe('pregame');
-    await advance(250); // 0
+    await advance(POLL); // 0
     expect(result.current.status.phase).toBe('pregame');
-    await advance(250); // 1 (horn begins)
+    await advance(POLL); // 1 (horn begins)
     expect(result.current.status.phase).toBe('acquiring');
     expect(onGameStart).not.toHaveBeenCalled();
 
-    await advance(250); // 2
-    await advance(250); // 3
-    await advance(250); // 4
-    await advance(250); // 5
+    await advance(POLL); // 2
     expect(result.current.status.phase).toBe('acquiring');
-    await advance(250); // 6 -> confirmed
+    await advance(POLL); // 3 -> confirmed
 
     expect(result.current.status).toMatchObject({
       phase: 'locked',
       message: '已锁定 · 本地 OCR',
     });
     expect(onGameStart).toHaveBeenCalledTimes(1);
-    expect(onReading.mock.calls).toEqual([[null], [6]]);
+    expect(onReading.mock.calls).toEqual([[null], [3]]);
   });
 
   it('reports missing clocks, keeps the last published value, and reacquires after resync', async () => {
@@ -104,8 +114,7 @@ describe('useOcrClock', () => {
     const onReading = vi.fn();
     const { result } = renderHook(() => useOcrClock({ active: true, videoRef, roi, onReading }));
     await advance(1);
-    await advance(250);
-    await advance(250);
+    await advance(POLL);
     expect(result.current.status.phase).toBe('searching');
     expect(result.current.status.message).toContain('未找到时钟');
     expect(onReading.mock.calls).toEqual([[null]]);
@@ -115,7 +124,8 @@ describe('useOcrClock', () => {
     readMock.mockImplementation(async () => queue.shift() ?? null);
     act(() => result.current.resync());
     await advance(1);
-    for (let index = 0; index < 5; index += 1) await advance(250);
+    await advance(POLL);
+    await advance(POLL);
 
     expect(result.current.status).toMatchObject({
       phase: 'locked',
@@ -165,8 +175,6 @@ describe('useOcrClock', () => {
       reading(600),
       reading(601),
       reading(601),
-      reading(601),
-      reading(601),
       null,
       reading(602, 10),
       reading(602),
@@ -175,16 +183,18 @@ describe('useOcrClock', () => {
     const onReading = vi.fn();
     const { result } = renderHook(() => useOcrClock({ active: true, videoRef, roi, onReading }));
     await advance(1);
-    for (let index = 0; index < 5; index += 1) await advance(250);
+    await advance(POLL);
+    await advance(POLL);
+    await advance(POLL);
     expect(result.current.status.phase).toBe('locked');
     expect(onReading).toHaveBeenLastCalledWith(601);
 
-    await advance(250); // one missing frame while healthy remains silent
+    await advance(POLL); // one missing frame while healthy remains silent
     expect(result.current.status.phase).toBe('locked');
-    await advance(250); // low confidence is ignored, not published
+    await advance(POLL); // low confidence is ignored, not published
     expect(result.current.status.phase).toBe('locked');
     expect(onReading).toHaveBeenLastCalledWith(601);
-    await advance(250); // valid frame continues normally
+    await advance(POLL); // valid frame continues normally
     expect(result.current.status.phase).toBe('locked');
     expect(onReading).toHaveBeenLastCalledWith(602);
   });
@@ -199,15 +209,15 @@ describe('useOcrClock', () => {
     const onReading = vi.fn();
     const { result } = renderHook(() => useOcrClock({ active: true, videoRef, roi, onReading }));
     await advance(1);
-    for (let index = 0; index < 5; index += 1) await advance(250);
+    for (let index = 0; index < 5; index += 1) await advance(POLL);
     expect(result.current.status.phase).toBe('locked');
 
-    for (let index = 0; index < 8; index += 1) await advance(250);
+    for (let index = 0; index < 8; index += 1) await advance(POLL);
     expect(result.current.status).toMatchObject({ phase: 'searching' });
     expect(result.current.status.message).toContain('读数异常');
     expect(onReading).toHaveBeenLastCalledWith(601);
 
-    await advance(250);
+    await advance(POLL);
     expect(result.current.status.phase).toBe('locked');
     expect(onReading).toHaveBeenLastCalledWith(602);
   });
@@ -225,13 +235,13 @@ describe('useOcrClock', () => {
       useOcrClock({ active: true, videoRef, roi, onReading, onGameStart }),
     );
     await advance(1);
-    for (let index = 0; index < 5; index += 1) await advance(250);
+    for (let index = 0; index < 4; index += 1) await advance(POLL);
     expect(result.current.status.phase).toBe('locked');
 
-    await advance(250); // first low clock sample only starts the candidate
+    await advance(POLL); // first low clock sample only starts the candidate
     expect(result.current.status.phase).toBe('locked');
     expect(onReading).toHaveBeenLastCalledWith(601);
-    await advance(250); // second confirmation enters countdown
+    await advance(POLL); // second confirmation enters countdown
     expect(result.current.status).toMatchObject({ phase: 'pregame', countdown: 89 });
     expect(onReading).toHaveBeenLastCalledWith(null);
     expect(onGameStart).not.toHaveBeenCalled();
@@ -252,7 +262,8 @@ describe('useOcrClock', () => {
     expect(result.current.status.message).toContain('识别引擎出错');
 
     await advance(1600); // automatic retry begins
-    for (let index = 0; index < 5; index += 1) await advance(250);
+    await advance(POLL);
+    await advance(POLL);
     expect(result.current.status.phase).toBe('locked');
     expect(onReading).toHaveBeenLastCalledWith(337);
   });
@@ -263,15 +274,15 @@ describe('useOcrClock', () => {
     const onReading = vi.fn();
     const { result } = renderHook(() => useOcrClock({ active: true, videoRef, roi, onReading }));
     await advance(1); // 90 -> acquiring
-    await advance(250); // 89 -> pregame
+    await advance(POLL); // 89 -> pregame
     expect(result.current.status).toMatchObject({ phase: 'pregame', countdown: 89 });
 
-    await advance(250); // low-confidence 88 must not erase the countdown
+    await advance(POLL); // low-confidence 88 must not erase the countdown
     expect(result.current.status).toMatchObject({ phase: 'pregame', countdown: 89 });
     expect(result.current.status.failedReads).toBe(1);
     expect(onReading).toHaveBeenLastCalledWith(null);
 
-    await advance(250); // a valid 88 updates the countdown normally
+    await advance(POLL); // a valid 88 updates the countdown normally
     expect(result.current.status).toMatchObject({ phase: 'pregame', countdown: 88 });
     expect(onReading).toHaveBeenLastCalledWith(null);
   });
@@ -287,19 +298,20 @@ describe('useOcrClock', () => {
       useOcrClock({ active: true, videoRef, roi, onReading, onGameStart }),
     );
     await advance(1);
-    for (let index = 0; index < 5; index += 1) await advance(250);
+    for (let index = 0; index < 5; index += 1) await advance(POLL);
     expect(result.current.status.phase).toBe('locked');
     expect(onReading).toHaveBeenLastCalledWith(601);
 
-    await advance(250); // 90: candidate
-    await advance(250); // 89: confirmed new countdown
+    await advance(POLL); // 90: candidate
+    expect(result.current.status.phase).toBe('locked');
+    await advance(POLL); // 89: confirmed new countdown
     expect(result.current.status).toMatchObject({ phase: 'pregame', countdown: 89 });
     expect(onReading).toHaveBeenLastCalledWith(null);
     expect(onGameStart).not.toHaveBeenCalled();
 
     // OCR stalls through the horn; 0:12 looks like a lower countdown value,
     // then the following increases trigger recovery and a fresh lock.
-    for (let index = 0; index < 8; index += 1) await advance(250);
+    for (let index = 0; index < 8; index += 1) await advance(POLL);
     expect(result.current.status.phase).toBe('locked');
     expect(onGameStart).toHaveBeenCalledTimes(1);
     expect(onReading).toHaveBeenLastCalledWith(19);
