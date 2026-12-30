@@ -66,6 +66,31 @@ async function step(name, fn) {
     results.push({ name, ok: true, ms: Date.now() - started });
     console.log(`PASS  ${name} (${Date.now() - started}ms)`);
   } catch (error) {
+    if (activeScenario?.page) {
+      const summary = await activeScenario.page
+        .evaluate(() => {
+          const clock =
+            document.querySelector('[data-testid="game-clock"]')?.textContent?.trim() ?? '?';
+          const message =
+            document.querySelector('[data-testid="ocr-message"]')?.textContent?.trim() ?? '?';
+          const tail = (window.__ocrLog ?? []).slice(-6);
+          const base = tail[0]?.at ?? 0;
+          const ocr = tail
+            .map(
+              (entry) =>
+                `+${entry.at - base}ms ${entry.phase}/${entry.reason}/${entry.rejectReason ?? ''}#${entry.seconds ?? '-'}` +
+                `${entry.confidence === null ? '' : `@${entry.confidence}`}` +
+                `${entry.accepted ? ' ACC' : ''} raw=${JSON.stringify(entry.rawText)}`,
+            )
+            .join(' || ');
+          return `clock=${clock} msg=${message} | ${ocr}`;
+        })
+        .catch(() => '');
+      if (summary) {
+        error.message = `${error.message} | ${summary}`;
+        console.log(`OCRTAIL ${summary}`);
+      }
+    }
     failures += 1;
     results.push({ name, ok: false, ms: Date.now() - started, error: error.message });
     console.log(`FAIL  ${name}: ${error.message}`);
@@ -92,9 +117,24 @@ async function newContext(viewport) {
   });
   await context.addInitScript(() => {
     window.__alertLog = [];
+    window.__ocrLog = [];
     window.__externalRequests = [];
     window.addEventListener('resonance:diagnostic', (event) => {
       const detail = event.detail;
+      if (detail?.type === 'ocr-pass') {
+        window.__ocrLog.push({
+          at: Date.now(),
+          found: detail.found,
+          seconds: detail.seconds,
+          confidence: detail.confidence,
+          rawText: detail.rawText,
+          phase: detail.phase,
+          accepted: detail.accepted,
+          reason: detail.reason,
+          rejectReason: detail.rejectReason,
+        });
+        if (window.__ocrLog.length > 200) window.__ocrLog.shift();
+      }
       if (detail?.type !== 'alerts') return;
       const clock =
         document.querySelector('[data-testid="game-clock"]')?.textContent?.trim() ?? null;
@@ -814,7 +854,9 @@ try {
   await runScenario({
     name: 'I-01 pregame: countdown is silent, horn starts the clock and first cue fires',
     async run(page) {
-      await page.goto(`${baseUrl}/?demo=00:00&pregame=12`, { waitUntil: 'networkidle' });
+      // Long enough that even a slow runner can load Tesseract, observe the
+      // countdown state and finish its assertions before the horn.
+      await page.goto(`${baseUrl}/?demo=00:00&pregame=25`, { waitUntil: 'networkidle' });
       await page.getByRole('button', { name: /合成演示/ }).click();
       await page.waitForSelector('.dashboard-shell');
       await page.waitForFunction(
