@@ -67,6 +67,138 @@ function describe(values) {
   };
 }
 
+function readCpuTimes() {
+  let idle = 0;
+  let total = 0;
+  for (const cpu of os.cpus()) {
+    const times = cpu.times;
+    idle += times.idle;
+    total += times.user + times.nice + times.sys + times.irq + times.idle;
+  }
+  return { idle, total };
+}
+
+let previousCpuTimes = readCpuTimes();
+
+function sampleHostCpuPercent() {
+  const current = readCpuTimes();
+  const idleDelta = current.idle - previousCpuTimes.idle;
+  const totalDelta = current.total - previousCpuTimes.total;
+  previousCpuTimes = current;
+  if (totalDelta <= 0) return null;
+  return round(Math.min(100, Math.max(0, (1 - idleDelta / totalDelta) * 100)), 2);
+}
+
+function sampleHostMemory() {
+  const memoryTotalBytes = os.totalmem();
+  const memoryAvailableBytes = os.freemem();
+  return {
+    memoryTotalBytes,
+    memoryAvailableBytes,
+    memoryUsedPercent:
+      memoryTotalBytes > 0
+        ? round(((memoryTotalBytes - memoryAvailableBytes) / memoryTotalBytes) * 100, 2)
+        : null,
+  };
+}
+
+const GPU_SAMPLE_INTERVAL_MS = 5000;
+
+function startGpuSampler() {
+  if (process.platform !== 'win32') return null;
+  const script = `
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$ErrorActionPreference = 'Stop'
+while ($true) {
+  $t = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+  $engineRows = @()
+  $adapterRows = @()
+  $errorMessage = $null
+  try {
+    $engineRows = @(Get-CimInstance -ClassName Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine -ErrorAction Stop)
+  } catch {
+    $errorMessage = $_.Exception.Message
+  }
+  try {
+    $adapterRows = @(Get-CimInstance -ClassName Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory -ErrorAction Stop)
+  } catch {
+    if (-not $errorMessage) { $errorMessage = $_.Exception.Message }
+  }
+  $values = @()
+  $threeDValues = @()
+  foreach ($row in $engineRows) {
+    $value = [double]$row.UtilizationPercentage
+    $values += $value
+    if ($row.Name -like '*engtype_3D*') { $threeDValues += $value }
+  }
+  $sum = if ($values.Count -gt 0) { [double](($values | Measure-Object -Sum).Sum) } else { 0.0 }
+  $max = if ($values.Count -gt 0) { [double](($values | Measure-Object -Maximum).Maximum) } else { 0.0 }
+  $threeDSum = if ($threeDValues.Count -gt 0) { [double](($threeDValues | Measure-Object -Sum).Sum) } else { 0.0 }
+  $threeDMax = if ($threeDValues.Count -gt 0) { [double](($threeDValues | Measure-Object -Maximum).Maximum) } else { 0.0 }
+  $dedicated = 0.0
+  $shared = 0.0
+  foreach ($row in $adapterRows) {
+    $dedicated += [double]$row.DedicatedUsage
+    $shared += [double]$row.SharedUsage
+  }
+  [ordered]@{
+    t = $t
+    available = ($engineRows.Count -gt 0 -or $adapterRows.Count -gt 0)
+    gpuEngineAvailable = ($engineRows.Count -gt 0)
+    gpuMemoryAvailable = ($adapterRows.Count -gt 0)
+    gpuEngineUtilizationSumPct = [Math]::Round($sum, 2)
+    gpuEngineUtilizationMaxPct = [Math]::Round($max, 2)
+    gpu3DUtilizationSumPct = [Math]::Round($threeDSum, 2)
+    gpu3DUtilizationMaxPct = [Math]::Round($threeDMax, 2)
+    gpuDedicatedMemoryBytes = [long]$dedicated
+    gpuSharedMemoryBytes = [long]$shared
+    engineCount = $engineRows.Count
+    adapterCount = $adapterRows.Count
+    error = $errorMessage
+  } | ConvertTo-Json -Compress
+  Start-Sleep -Milliseconds ${GPU_SAMPLE_INTERVAL_MS}
+}
+`;
+  const child = spawn(
+    'powershell.exe',
+    ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script],
+    {
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    },
+  );
+  let buffer = '';
+  child.stdout.setEncoding('utf8');
+  child.stderr.setEncoding('utf8');
+  child.stdout.on('data', (chunk) => {
+    buffer += chunk;
+    let newline = buffer.indexOf('\n');
+    while (newline >= 0) {
+      const line = buffer.slice(0, newline).trim();
+      buffer = buffer.slice(newline + 1);
+      if (line) {
+        try {
+          gpuSamples.push(JSON.parse(line.replace(/^\uFEFF/, '')));
+        } catch {
+          gpuSamplerErrors.push(`invalid GPU sample: ${line.slice(0, 160)}`);
+        }
+      }
+      newline = buffer.indexOf('\n');
+    }
+  });
+  child.stderr.on('data', (chunk) => {
+    const message = String(chunk).trim();
+    if (message) gpuSamplerErrors.push(message.slice(0, 400));
+  });
+  child.on('error', (error) => {
+    gpuSamplerErrors.push(`GPU sampler failed to start: ${error.message}`);
+  });
+  child.on('exit', (code) => {
+    if (code && !stopping) gpuSamplerErrors.push(`GPU sampler exited with code ${code}`);
+  });
+  return child;
+}
+
 async function reachable(url) {
   try {
     const response = await fetch(url, { signal: AbortSignal.timeout(1200) });
@@ -243,6 +375,10 @@ const startedIso = new Date(startedAt).toISOString();
 const endAt = seconds > 0 ? startedAt + seconds * 1000 : Number.POSITIVE_INFINITY;
 const allEvents = [];
 const performanceSamples = [];
+const hostSamples = [];
+const gpuSamples = [];
+const gpuSamplerErrors = [];
+let gpuProcess = null;
 let stopping = false;
 let lastSampleAt = 0;
 let lastPrintAt = 0;
@@ -255,6 +391,10 @@ process.on('SIGTERM', stop);
 browser.on('disconnected', stop);
 page.on('close', stop);
 page.on('crash', stop);
+gpuProcess = startGpuSampler();
+process.on('exit', () => {
+  if (gpuProcess) gpuProcess.kill();
+});
 
 async function drain() {
   try {
@@ -275,6 +415,11 @@ async function drain() {
 }
 
 async function samplePerformance() {
+  hostSamples.push({
+    t: Date.now(),
+    cpuPercent: sampleHostCpuPercent(),
+    ...sampleHostMemory(),
+  });
   try {
     const result = await cdp.send('Performance.getMetrics');
     const wanted = new Set([
@@ -304,6 +449,7 @@ console.log(
 );
 
 await samplePerformance();
+lastSampleAt = Date.now();
 while (!stopping && Date.now() < endAt && browser.isConnected()) {
   await sleep(1000);
   const batch = await drain();
@@ -318,13 +464,16 @@ while (!stopping && Date.now() < endAt && browser.isConnected()) {
     const diagnostic = allEvents.filter((event) => event.kind === 'diagnostic').length;
     console.log(
       `记录中… 事件=${allEvents.length} 诊断=${diagnostic}` +
-        (state ? ` 时钟=${state.clock || '--'} 状态=${state.ocrMessage || 'n/a'}` : ''),
+        (state ? ` 时钟=${state.clock || '--'} 状态=${state.ocrMessage || 'n/a'}` : '') +
+        ` | CPU=${hostSamples.at(-1)?.cpuPercent ?? 'n/a'}% 内存=${hostSamples.at(-1)?.memoryUsedPercent ?? 'n/a'}%` +
+        ` GPU=${gpuSamples.at(-1)?.gpuEngineUtilizationMaxPct ?? 'n/a'}%`,
     );
   }
 }
 
 await drain();
 await samplePerformance();
+await sleep(300);
 const endedAt = Date.now();
 
 const diagnostics = allEvents
@@ -369,6 +518,31 @@ if (firstSample && lastSample && lastSample.t > firstSample.t) {
       100,
   );
 }
+
+const hostCpuValues = hostSamples
+  .map((sample) => sample.cpuPercent)
+  .filter((value) => Number.isFinite(value));
+const hostMemoryValues = hostSamples
+  .map((sample) => sample.memoryUsedPercent)
+  .filter((value) => Number.isFinite(value));
+const hostAvailableValues = hostSamples
+  .map((sample) => sample.memoryAvailableBytes)
+  .filter((value) => Number.isFinite(value));
+const gpuEngineSamples = gpuSamples.filter(
+  (sample) => sample.available && sample.gpuEngineAvailable,
+);
+const gpuMemorySamples = gpuSamples.filter(
+  (sample) => sample.available && sample.gpuMemoryAvailable,
+);
+const gpuEngineMaxValues = gpuEngineSamples
+  .map((sample) => sample.gpuEngineUtilizationMaxPct)
+  .filter((value) => Number.isFinite(value));
+const gpuErrors = Array.from(
+  new Set([
+    ...gpuSamplerErrors,
+    ...gpuSamples.map((sample) => sample.error).filter((value) => Boolean(value)),
+  ]),
+).slice(0, 10);
 
 const summary = {
   mode: demo ? 'smoke-demo' : 'interactive',
@@ -425,6 +599,45 @@ const summary = {
       heapSamples.length > 0 ? heapSamples[heapSamples.length - 1] - heapSamples[0] : null,
     note: 'TaskDuration/JSHeapUsedSize 来自 Chrome DevTools Protocol；它是渲染页面的主线程占用与 JS 堆，不等同于整机 CPU 或浏览器进程总内存。',
   },
+  systemPressure: {
+    source: {
+      cpu: '整机 CPU：Node os.cpus() tick 差值',
+      memory: '整机内存：Node os.totalmem()/os.freemem()',
+      gpu: 'Windows GPU Engine / GPU Adapter Memory 性能计数器（PowerShell Get-CimInstance）',
+    },
+    cpuPercent: describe(hostCpuValues),
+    memoryUsedPercent: describe(hostMemoryValues),
+    memoryAvailableBytes: describe(hostAvailableValues),
+    memoryTotalBytes: os.totalmem(),
+    gpu: {
+      available: gpuEngineSamples.length > 0 || gpuMemorySamples.length > 0,
+      engineAvailable: gpuEngineSamples.length > 0,
+      memoryAvailable: gpuMemorySamples.length > 0,
+      engineUtilizationSumPct: describe(
+        gpuEngineSamples.map((sample) => sample.gpuEngineUtilizationSumPct),
+      ),
+      engineUtilizationMaxPct: describe(gpuEngineMaxValues),
+      threeDUtilizationSumPct: describe(
+        gpuEngineSamples.map((sample) => sample.gpu3DUtilizationSumPct),
+      ),
+      threeDUtilizationMaxPct: describe(
+        gpuEngineSamples.map((sample) => sample.gpu3DUtilizationMaxPct),
+      ),
+      dedicatedMemoryBytes: describe(
+        gpuMemorySamples.map((sample) => sample.gpuDedicatedMemoryBytes),
+      ),
+      sharedMemoryBytes: describe(gpuMemorySamples.map((sample) => sample.gpuSharedMemoryBytes)),
+      errors: gpuErrors,
+      samples: gpuSamples,
+    },
+    pressureSamples: {
+      cpuAtOrAbove90Pct: hostCpuValues.filter((value) => value >= 90).length,
+      memoryAtOrAbove90Pct: hostMemoryValues.filter((value) => value >= 90).length,
+      gpuEngineMaxAtOrAbove90Pct: gpuEngineMaxValues.filter((value) => value >= 90).length,
+    },
+    samples: hostSamples,
+    note: 'CPU/内存为整机口径，不限于浏览器。GPU engineUtilizationSumPct 是所有进程/引擎实例利用率百分比之和，可能超过 100%；engineUtilizationMaxPct 是最忙的单实例（≤100），更适合判断 GPU 饱和。显存为各适配器 DedicatedUsage/SharedUsage 之和。pressureSamples 为对应指标 ≥90% 的采样计数。GPU 计数器在远程/虚拟/受限环境可能不可用，summary 会用 errors 与 available 标明。',
+  },
   manualFields: {
     matchesCompleted: null,
     missedAlerts: null,
@@ -437,12 +650,19 @@ const summary = {
 await writeFile(summaryPath, `${JSON.stringify(summary, null, 2)}\n`, 'utf8');
 console.log(`采集结束：${summaryPath}`);
 console.log(
-  `摘要：OCR ${summary.counts.ocrPasses} 轮，提醒 ${summary.counts.toasts} 条，延迟 p95=${summary.reminders.latencySeconds.p95 ?? 'n/a'}s`,
+  `摘要：OCR ${summary.counts.ocrPasses} 轮，提醒 ${summary.counts.toasts} 条，延迟 p95=${summary.reminders.latencySeconds.p95 ?? 'n/a'}s` +
+    ` | CPU p95=${summary.systemPressure.cpuPercent.p95 ?? 'n/a'}% 内存 p95=${summary.systemPressure.memoryUsedPercent.p95 ?? 'n/a'}%` +
+    ` GPU 峰值=${summary.systemPressure.gpu.engineUtilizationMaxPct.max ?? 'n/a'}%`,
 );
 
 try {
   await browser.close();
 } catch {
   // Browser already closed by the user.
+}
+if (gpuProcess) {
+  const child = gpuProcess;
+  gpuProcess = null;
+  child.kill();
 }
 if (serverProcess) serverProcess.kill();

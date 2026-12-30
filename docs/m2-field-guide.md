@@ -95,7 +95,7 @@
 5. 分辨率/比例/缩放/HUD/Dota Plus/单双屏的结果表；
 6. 任何缺陷的复现步骤与最小必要截图；未授权或来源不明图片不要提交。
 
-`summary.json` 已包含 OCR 单轮耗时、Tesseract 首次加载、提醒延迟分布、页面隐藏/PiP 时长、CDP 主线程占用与 JS 堆采样；`manualFields` 中的漏报/误报等需要你按实际观察填写。
+`summary.json` 已包含 OCR 单轮耗时、Tesseract 首次加载、提醒延迟分布、页面隐藏/PiP 时长、CDP 主线程占用与 JS 堆采样，以及 `systemPressure` 中的整机 CPU/内存/GPU 引擎利用率/显存压力采样（运行终端每 10 秒也会显示当前 CPU/内存/GPU 读数）。`manualFields` 中的漏报/误报等需要你按实际观察填写。
 
 ## 六、预期结果（判定口径）
 

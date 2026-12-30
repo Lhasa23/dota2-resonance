@@ -62,7 +62,7 @@
 
 | 编号 | 场景 | 时长/次数 | 记录 | 自动准备 |
 | --- | --- | --- | --- | --- |
-| BG-01 | 切到 Dota 2、浏览器在前台（PiP 关） | 连续 ≥30 分钟 | 每轮 OCR 时间戳/读数、提醒实际时刻、游戏时钟、延迟、漏报/误报、内存 | `m2:session` 可采集；实机待跑 |
+| BG-01 | 切到 Dota 2、浏览器在前台（PiP 关） | 连续 ≥30 分钟 | 每轮 OCR 时间戳/读数、提醒实际时刻、游戏时钟、延迟、漏报/误报、CPU/内存/GPU 压力 | `m2:session` 可采集；实机待跑 |
 | BG-02 | 切到 Dota 2、PiP 开 | 连续 ≥30 分钟 | 同上；PiP 内时钟/闪烁横幅与主提醒一致性 | 同上 |
 | BG-03 | PiP 关 + 最小化浏览器 | 连续 ≥30 分钟 | 是否被浏览器节流；OCR 间隔/延迟/漏报；明确是否必须开 PiP | 实机待跑 |
 | BG-04 | 至少 3 场真实对局 | 3 场以上，均包含完整赛前阶段 | 每场开始捕获时机、结果、失败案例 | 实机待跑 |
@@ -96,7 +96,7 @@
 
 ## 5. 性能与质量指标
 
-`npm run m2:session` 自动记录：Tesseract 首次加载、每轮 OCR 耗时、提醒批次的 `lead/remaining` 推导延迟、页面可见性、PiP 状态、CDP `TaskDuration` 与 `JSHeapUsedSize` 采样。
+`npm run m2:session` 自动记录：Tesseract 首次加载、每轮 OCR 耗时、提醒批次的 `lead/remaining` 推导延迟、页面可见性、PiP 状态、CDP `TaskDuration` 与 `JSHeapUsedSize` 采样，以及整机 CPU/内存/GPU 压力（`systemPressure`）。
 
 字段说明：
 
@@ -105,6 +105,8 @@
 - `reminders.latencySeconds`：提醒卡内 `提前秒数 - 距事件剩余秒数`，即相对于**游戏时钟**的触发滞后；实际屏幕/听觉延迟另由人工观察记录。
 - `performance.rendererTaskUtilizationPct`：CDP `TaskDuration` 增量 / 经过时间，表示渲染页面主线程占用比例，**不等同整机 CPU**。
 - `performance.jsHeapUsedBytes`：渲染进程 JS 堆，**不等同浏览器总内存**。
+- `systemPressure.cpuPercent` / `memoryUsedPercent`：Node `os.cpus()` tick 差值与 `os.totalmem()/os.freemem()` 口径的整机 CPU、内存占用。
+- `systemPressure.gpu.*`：Windows 性能计数器（CIM）口径。`engineUtilizationMaxPct` 是最忙的单 GPU 引擎实例（≤100%，更接近饱和度）；`engineUtilizationSumPct` 是所有进程/引擎实例之和（可超过 100%，仅作活动量参考）；`dedicatedMemoryBytes`/`sharedMemoryBytes` 为各适配器显存合计。GPU 计数器在远程/虚拟/受限环境不可用时，`available` 与 `errors` 会明确标注。
 - 漏报/误报必须人工对照游戏内事件与提示记录；`summary.json` 的 `manualFields` 是待填项。
 
 | 编号 | 指标 | 建议目标（实测后校准） | 采集方式 |
@@ -114,9 +116,10 @@
 | PERF-03 | OCR 单轮耗时 | 记录 p50/p95/max；4K/缩放单独分组 | `summary.ocr.durationMs` |
 | PERF-04 | Tesseract 首次加载 | 记录实际耗时与冷/热启动 | `summary.ocr.workerReadyMs` |
 | PERF-05 | 误报 | 记录次数与上下文（HUD 换位、暂停、切局、遮挡） | 人工日志 |
-| PERF-06 | CPU | 记录主线程占用与任务管理器观测；不预设硬门槛，按机型评估 | `m2:session` + Windows 任务管理器/性能监视器 |
-| PERF-07 | 浏览器内存增长 | 记录 JS 堆首尾/峰值与进程工作集；异常增长需复现 | `m2:session` + 任务管理器 |
-| PERF-08 | 崩溃/卡死 | 3 场对局无不可恢复崩溃；若出现必须记录恢复路径 | 人工观察 + `pageerror`/控制台 |
+| PERF-06 | CPU（整机 + 渲染主线程） | 记录 `systemPressure.cpuPercent` p50/p95/max 与 `performance.rendererTaskUtilizationPct`；不预设硬门槛，按机型评估 | `m2:session` + Windows 任务管理器交叉核对 |
+| PERF-07 | 内存（整机 + 浏览器 JS 堆） | 记录 `systemPressure.memoryUsedPercent/memoryAvailableBytes` 与 JS 堆首尾/峰值；异常增长需复现 | `m2:session` + 任务管理器交叉核对 |
+| PERF-08 | GPU 占用/显存压力 | 记录 GPU 单引擎最高利用率 `engineUtilizationMaxPct`、3D 引擎利用率、显存占用 p50/p95/max；不预设硬门槛，结合机型/分辨率评估 | `m2:session`（Windows GPU 计数器） |
+| PERF-09 | 崩溃/卡死 | 3 场对局无不可恢复崩溃；若出现必须记录恢复路径 | 人工观察 + `pageerror`/控制台 |
 
 ## 6. HUD 参考样本与授权
 
@@ -149,6 +152,6 @@
 | --- | --- | --- |
 | `npm run test:coverage` | 核心 lib + 两个 Hook 的单元/组件/Hook 测试 | 已通过 |
 | `npm run e2e` | 浅色主题、`getDisplayMedia` 生命周期、合成演示、I-01 合成、手动、自定义事件、ROI、响应式 | 已通过（本地 9/9） |
-| `m2:session` | 本地字段采集脚本（OCR 耗时/首次加载/提醒延迟/可见性/PiP/CPU 采样/堆） | 已用合成演示做过脚本烟雾测试，**不是实机结果** |
+| `m2:session` | 本地字段采集脚本（OCR 耗时/首次加载/提醒延迟/可见性/PiP/CPU/内存/GPU 压力/JS 堆） | 已用合成演示做过脚本烟雾测试，**不是实机结果** |
 | Windows CI E2E | `windows-latest` + Chrome 自动执行 9 场景（含 `getDisplayMedia` 生命周期） | 已在 `eee0429` 对应 run `52718062726` 成功；详见报告 |
 | 实机矩阵 | 3 场真实对局、后台 30 分钟、通道/分辨率/暂停/睡眠 | **待用户在本机执行** |

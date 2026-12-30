@@ -177,7 +177,7 @@ M2 的实机验证**尚未完成**。已准备好的资产：
 - [`docs/m2-test-matrix.md`](docs/m2-test-matrix.md)：真实捕获、后台长时、通道、性能、HUD 样本/授权与问题记录矩阵；
 - [`docs/m2-field-guide.md`](docs/m2-field-guide.md)：交给本机测试者的逐步操作清单与需回传的数据；
 - [`docs/m2-validation-report.md`](docs/m2-validation-report.md)：当前结论、自动化证据、未解决风险与待填结果；
-- `npm run m2:session`（[`scripts/m2-session.mjs`](scripts/m2-session.mjs)）：打开专用浏览器窗口并记录 OCR 每轮耗时/首次加载、提醒延迟、页面隐藏/PiP 时长、CDP 主线程占用与 JS 堆采样，结束写到本地 `artifacts/m2/`；不保存捕获画面、不上传网络。
+- `npm run m2:session`（[`scripts/m2-session.mjs`](scripts/m2-session.mjs)）：打开专用浏览器窗口并记录 OCR 每轮耗时/首次加载、提醒延迟、页面隐藏/PiP 时长、CDP 主线程占用与 JS 堆采样，以及整机 CPU、内存、Windows GPU 引擎利用率/显存压力（`systemPressure`），结束写到本地 `artifacts/m2/`；不保存捕获画面、不上传网络。
 
 `m2:session` 的合成演示烟雾模式只用于验证采集链路，不能作为真实对局数据。真实客户端、3 场对局、PiP 开/关各 ≥30 分钟后台与系统通知/勿扰/TTS 矩阵需要本机实测；无实测数据前 M2 不标记完成。
 

@@ -65,20 +65,24 @@
 ### 2.3 M2 新增工程资产
 
 - **本地诊断事件**（[`src/lib/diagnostics.ts`](../src/lib/diagnostics.ts)）：`ocr-worker-ready`、`ocr-pass`、`ocr-error`、`alerts`；仅通过 `window` 自定义事件在内存中传递，无网络、无画面、无持久化。每条事件只包含时钟/状态/置信度/通道开关等指标。
-- **字段采集脚本**（`npm run m2:session`，[`scripts/m2-session.mjs`](../scripts/m2-session.mjs)）：启动本地服务与专用浏览器，记录 OCR 每轮耗时/首次加载、提醒延迟、可见性、PiP 状态、`getDisplayMedia`/演示视频轨道状态，以及 CDP 的 `TaskDuration`/`JSHeapUsedSize` 采样；输出 `events.jsonl` 与 `summary.json` 到本地 `artifacts/m2/`。
+- **字段采集脚本**（`npm run m2:session`，[`scripts/m2-session.mjs`](../scripts/m2-session.mjs)）：启动本地服务与专用浏览器，记录 OCR 每轮耗时/首次加载、提醒延迟、可见性、PiP 状态、`getDisplayMedia`/演示视频轨道状态、CDP 的 `TaskDuration`/`JSHeapUsedSize` 采样，以及 `systemPressure` 的整机 CPU、内存、Windows GPU 引擎利用率与显存占用压力采样；输出 `events.jsonl` 与 `summary.json` 到本地 `artifacts/m2/`。
 - **脚本烟雾测试**（仅验证采集脚本，合成演示，不能作为实机数据）：
 
   | 指标 | 合成演示烟雾值 |
   | --- | --- |
-  | 时长 / OCR 轮数 | 22.29 秒 / 81 轮 |
-  | OCR 单轮耗时 | p50 25 ms，p95 33 ms，max 232 ms |
-  | Tesseract 首次加载 | 333 ms（热缓存，本机） |
-  | 合成提醒 / 去重后提示卡 | 3 批 7 条 / 7 条 |
+  | 时长 / OCR 轮数 | 25.63 秒 / 92 轮 |
+  | OCR 单轮耗时 | p50 24 ms，p95 30.45 ms，max 210 ms |
+  | Tesseract 首次加载 | 527 ms（热缓存，本机） |
+  | 合成提醒 / 去重后提示卡 | 4 批 8 条 / 8 条 |
   | 合成提醒延迟（相对游戏时钟） | p50 0 s，p95 0 s，max 0 s |
-  | JS 堆首尾变化 | +0.72 MB（仅 22 秒烟雾，不构成内存结论） |
-  | `TaskDuration` 占经过时间 | 17.32%（仅渲染主线程参考） |
+  | JS 堆首尾变化 | +4.99 MB（仅 25 秒烟雾，不构成内存结论） |
+  | `TaskDuration` 占经过时间 | 16.38%（仅渲染主线程参考） |
+  | 整机 CPU 占用 | p50 17.95%，p95 38.84%，max 44.53% |
+  | 整机内存占用 | p50 57.47%，p95 57.86%，max 57.92% |
+  | GPU 单引擎最高利用率 | p50 17%，p95 20.2%，max 21%（`sum` 口径 max 24%） |
+  | GPU 显存（专用 / 共享） | 约 1.95–2.04 GB / 0.12 GB；GPU 样本 5 次，`errors` 为空 |
 
-  该烟雾结果仅证明诊断事件、采集脚本、汇总与本地文件写出链路可用；**不是对局实测、不是漏报/误报统计，也不是 Windows 真实后台表现**。
+  该烟雾结果仅证明诊断事件、采集脚本、整机压力采样、汇总与本地文件写出链路可用；**不是对局实测、不是漏报/误报统计，也不是 Windows 真实后台表现**。整机 CPU/内存为 Node `os` 口径，GPU 为 Windows 性能计数器口径；单独的 `performance` 仍保留渲染主线程/JS 堆口径。
 
 ### 2.4 已修复的缺陷（TDD 记录）
 
@@ -100,7 +104,7 @@
 | 捕获（无边框/窗口化/独占全屏、16:9/16:10/21:9、1080p/1440p/4K、100%–150%、单/双屏、HUD 缩放、Dota Plus、默认/手动 ROI、遮挡、最小化、暂停/恢复、结束共享、换对局） | **待执行** | `getDisplayMedia` 生命周期与合成 ROI 已自动化；不等于真实 HUD 通过 |
 | 后台长时（PiP 开/关各 ≥30 分钟、至少 3 场真实对局、切到 Dota、睡眠/唤醒、节流、暂停/继续、新对局同步） | **待执行** | 尚无真实 3 场对局与 30 分钟轮次数据 |
 | 提醒通道（通知默认/允许/拒绝/勿扰、PiP 开/关、音频/静音、中文 TTS 有/无、多事件同秒合并） | **待执行** | 自动化只覆盖部分页面内逻辑；系统级通知与 TTS 需本机实机 |
-| 性能与质量（OCR、首次加载、提醒延迟 p50/p95、漏报/误报、CPU、内存） | **待执行** | 仅有合成演示脚本烟雾；阈值（漏报 0、p95 ≤2s）需用 3 场实测校准 |
+| 性能与质量（OCR、首次加载、提醒延迟 p50/p95、漏报/误报、CPU、内存、GPU、显存） | **待执行** | 仅有合成演示脚本烟雾；阈值（漏报 0、p95 ≤2s）需用 3 场实测校准 |
 | 回归资产（测试矩阵、HUD 授权样本、问题清单与复现步骤） | **模板已准备；实机结果待填** | 见矩阵、场记指南与 `docs/hud-samples/README.md`；未提交来源不明图片 |
 
 ## 4. 通道矩阵结果
@@ -125,7 +129,7 @@
 4. **M1-R5 仍未处理**：Biome 全局关闭 `useExhaustiveDependencies`（低–中可维护性风险），不阻塞 M2 但应在后续清理。
 5. **M1-R3 部分未完**：RuleDialog 独立组件测试与更广覆盖率范围仍未补齐；当前覆盖率口径仍是 7 个模块，不是全仓。
 6. **Windows E2E 的“测试捕获源”不是 Dota 2**：本地与 CI 的 `getDisplayMedia` 成功只证明 Chrome 测试捕获源链路；不能宣称真实窗口捕获已通过。
-7. **系统级指标口径有限**：`m2:session` 的 CPU 是渲染主线程 `TaskDuration`，内存是 JS 堆；整机/进程工作集需任务管理器/性能监视器补充，不能混用。
+7. **系统级指标口径仍需区分**：`m2:session` 的 `performance` 是渲染主线程 `TaskDuration` / JS 堆；新增的 `systemPressure` 是整机 CPU/内存与 Windows GPU 引擎/显存口径。GPU 计数器在远程/虚拟/受限环境可能不可用（summary 会以 `available`/`errors` 标明）；整机结果建议用任务管理器/性能监视器交叉核对，不能与渲染口径混用。
 
 ## 7. 处置结论
 
