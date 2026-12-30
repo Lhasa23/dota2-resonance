@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import type { Worker } from 'tesseract.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { DiagnosticEvent } from '../lib/diagnostics';
 import type { OcrReading } from '../lib/ocr';
 import { ensureOcrWorker, readClockFromVideo } from '../lib/ocr';
 import { OCR_POLL_INTERVAL_MS, useOcrClock } from './useOcrClock';
@@ -356,5 +357,36 @@ describe('useOcrClock', () => {
     expect(result.current.status.phase).toBe('searching');
     expect(finalValue).toBeLessThanOrEqual(lockedAt + 8);
     expect(finalValue).toBeGreaterThanOrEqual(lockedAt + 1);
+  });
+
+  it('timestamps readings when OCR starts so variable OCR duration cannot trigger false jumps', async () => {
+    let calls = 0;
+    readMock.mockImplementation(async () => {
+      const startedAt = performance.now();
+      const value = 600 + Math.floor(startedAt / 1000);
+      calls += 1;
+      if (calls === 1) {
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, 2500);
+        });
+      }
+      return reading(value);
+    });
+    const events: DiagnosticEvent[] = [];
+    const listener = (event: Event) => {
+      events.push((event as CustomEvent<DiagnosticEvent>).detail);
+    };
+    window.addEventListener('resonance:diagnostic', listener);
+    const { result } = renderHook(() =>
+      useOcrClock({ active: true, videoRef, roi, onReading: vi.fn() }),
+    );
+
+    await advanceUntil(() => result.current.status.phase === 'locked', 10000);
+    const passes = events.filter(
+      (event): event is Extract<DiagnosticEvent, { type: 'ocr-pass' }> => event.type === 'ocr-pass',
+    );
+    expect(passes.length).toBeGreaterThanOrEqual(3);
+    expect(passes.filter((event) => event.rejectReason === 'jump')).toEqual([]);
+    window.removeEventListener('resonance:diagnostic', listener);
   });
 });
