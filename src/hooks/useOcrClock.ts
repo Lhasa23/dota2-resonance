@@ -192,7 +192,8 @@ export function useOcrClock({
           (attempt) => attempts.push(attempt),
         );
         if (cancelled) return;
-        const durationMs = Math.max(0, Math.round(performance.now() - passStartedAt));
+        const completedAt = performance.now();
+        const durationMs = Math.max(0, Math.round(completedAt - passStartedAt));
         const hidden = document.hidden;
         const attemptDiagnostics = attempts.map((attempt) => ({
           variant: attempt.variant,
@@ -226,7 +227,10 @@ export function useOcrClock({
         } else {
           const result = trackerRef.current.push(
             reading.seconds,
-            performance.now(),
+            // The frame was sampled when OCR started. Using the completion
+            // time would charge a slow OCR pass against the clock's allowed
+            // advance and reject the next correct reading as a jump.
+            passStartedAt,
             reading.confidence,
           );
           const rawText = reading.rawText.replace(/\s+/g, ' ').trim().slice(0, 28);
@@ -253,8 +257,10 @@ export function useOcrClock({
             lastSuccessAt = Date.now();
             successfulReads += 1;
             anchorSeconds = result.seconds;
-            anchorAt = performance.now();
-            publish(result.seconds);
+            anchorAt = passStartedAt;
+            // While OCR was busy the game clock kept moving; publish the
+            // estimate for "now", not the stale value from pass start.
+            publish(result.seconds + Math.floor(Math.max(0, completedAt - passStartedAt) / 1000));
             setStatus({
               phase: 'locked',
               message: '已锁定 · 本地 OCR',
