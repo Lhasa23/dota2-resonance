@@ -45,6 +45,36 @@ function tone(
   oscillator.stop(startAt + duration + 0.03);
 }
 
+export interface ChimeNote {
+  frequency: number;
+  offset: number;
+  duration: number;
+  peakGain: number;
+  type: OscillatorType;
+}
+
+/**
+ * 20 seconds: two-note "叮咚" (high then low).
+ * 10 seconds: one clear "叮".
+ * Event time: the existing three-note fanfare.
+ */
+export function getAlertChimePattern(lead: number): ChimeNote[] {
+  if (lead >= 20) {
+    return [
+      { frequency: 987.77, offset: 0, duration: 0.18, peakGain: 0.16, type: 'triangle' },
+      { frequency: 659.25, offset: 0.18, duration: 0.34, peakGain: 0.16, type: 'triangle' },
+    ];
+  }
+  if (lead > 0) {
+    return [{ frequency: 1174.66, offset: 0, duration: 0.26, peakGain: 0.18, type: 'triangle' }];
+  }
+  return [
+    { frequency: 523.25, offset: 0, duration: 0.25, peakGain: 0.16, type: 'triangle' },
+    { frequency: 783.99, offset: 0.11, duration: 0.25, peakGain: 0.16, type: 'triangle' },
+    { frequency: 1046.5, offset: 0.22, duration: 0.42, peakGain: 0.16, type: 'triangle' },
+  ];
+}
+
 /**
  * Synthesized chimes: no audio files, no network.
  * `lead` is the nominal alert lead (20, 10 or 0). When several alerts arrive
@@ -55,22 +85,8 @@ export function playAlertChime(lead: number): void {
   if (!ctx) return;
   if (ctx.state === 'suspended') void ctx.resume().catch(() => undefined);
   const now = ctx.currentTime + 0.02;
-
-  if (lead >= 20) {
-    // Calm two-note "prepare" cue.
-    tone(ctx, 659.25, now, 0.22, 0.15, 'triangle');
-    tone(ctx, 987.77, now + 0.2, 0.35, 0.15, 'triangle');
-    tone(ctx, 1975.53, now + 0.2, 0.28, 0.035, 'sine');
-  } else if (lead > 0) {
-    // More urgent three-note cue for 10 seconds.
-    tone(ctx, 880, now, 0.13, 0.17, 'square');
-    tone(ctx, 1174.66, now + 0.16, 0.13, 0.17, 'square');
-    tone(ctx, 1567.98, now + 0.32, 0.28, 0.14, 'triangle');
-  } else {
-    // Event-time fanfare.
-    tone(ctx, 523.25, now, 0.25, 0.16, 'triangle');
-    tone(ctx, 783.99, now + 0.11, 0.25, 0.16, 'triangle');
-    tone(ctx, 1046.5, now + 0.22, 0.42, 0.16, 'triangle');
+  for (const note of getAlertChimePattern(lead)) {
+    tone(ctx, note.frequency, now + note.offset, note.duration, note.peakGain, note.type);
   }
 }
 

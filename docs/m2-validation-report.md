@@ -40,7 +40,7 @@
 
 - `npm run lint`：通过。
 - `npm run typecheck`：通过。
-- `npm run test:coverage`：**139 个测试 / 16 个测试文件**全部通过；7 个统计模块覆盖率 **语句 96.29% / 分支 92.36% / 函数 100% / 行 98.26%**；单文件分支覆盖率均不低于 **87.27%**（门禁 90/85/90/90）。
+- `npm run test:coverage`：**150 个测试 / 18 个测试文件**全部通过；7 个统计模块覆盖率 **语句 96.45% / 分支 92.62% / 函数 100% / 行 98.26%**；单文件分支覆盖率均不低于 **87.27%**（门禁 90/85/90/90）。
 - `npm run build`：通过。
 - `npm run e2e`：本地 **9/9** 场景通过（见 2.2）。
 - M1.5 提交 `202d2cf` 的 GitHub Actions：Linux 质量门禁与 Windows Chrome E2E **均成功**（run `52713570516`，Windows 作业完成于 2026-12-30T08:41:30Z）。这验证了 M1-R7：Windows runner 可实际执行浏览器 E2E，包括 `documentPictureInPicture` 与 Playwright 截图；runner 不需要额外安装 Chrome。

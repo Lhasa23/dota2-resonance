@@ -150,14 +150,14 @@ export function SettingsDialog({
             <SettingRow
               icon={<Volume2 size={18} />}
               title="合成提示音"
-              description="20 秒用双音提示，10 秒用更急促的三音提示；无需联网或音频文件。"
+              description="20 秒用“叮咚”双音，10 秒用“叮”单音提示；无需联网或音频文件。"
               checked={settings.sound}
               onChange={() => onChange({ sound: !settings.sound })}
             />
             <SettingRow
               icon={<Mic size={18} />}
               title="中文语音播报"
-              description="使用系统自带的中文语音朗读事件名与剩余秒数；没有中文语音包时会自动跳过。"
+              description="使用系统自带中文语音，简短朗读事件简称与剩余秒数；多事件合并为一句，没有中文语音包时会自动跳过。"
               checked={settings.voice}
               onChange={() => onChange({ voice: !settings.voice })}
             />

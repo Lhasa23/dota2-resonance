@@ -68,7 +68,7 @@
 补充说明：
 
 - 开启“事件时刻再提醒一次”后，每个事件还会在触发时刻（表中整点/半点）再多一次“现在”提醒。该选项**默认关闭**。
-- 多个事件同一秒触发时：每个事件仍各有一条提示卡；提示音只响一次，语音与系统通知会把它们合并成一句/一条，避免刷屏。
+- 多个事件同一秒触发时：每个事件仍各有一条提示卡；提示音只响一次；语音按剩余时间分组，只读一次时间前缀和使用事件简称（同组最多 6 个、最多 2 组），系统通知合并成一条，避免刷屏。20 秒提醒使用“叮咚”双音，10 秒提醒使用“叮”单音。
 - **拉野时间不是 Valve 官方固定时间**，只是通用节奏提示；不同分路、野点与版本会有差异。默认提供 `:15` 与 `:45` 两个节点，可在右侧事件面板关闭整个事件，或不用它而自定义自己的周期。
 - 莲花池在 18:00 后很可能已满；应用无法知道你是否采集过莲花，所以仍会每 3 分钟提醒。满池期间若不想被打扰，请在右侧关闭“莲花池”。
 - 应用只根据游戏时钟给出提醒，**不判断**你是否真的拉走了野怪、拉线是否成功、神符在哪一侧、莲花池里有几朵、神龛是否被敌方争夺等游戏内状态。
@@ -135,7 +135,7 @@ npm run typecheck  # tsc --noEmit
 npm run build      # 生成 dist/
 npm run preview    # 使用 Vite 预览 dist，http://127.0.0.1:4173
 npm run serve      # 使用项目自带的零依赖 Node 静态服务，http://127.0.0.1:4173
-npm test           # 139 个单元/组件/Hook 测试（16 个测试文件）
+npm test           # 150 个单元/组件/Hook 测试（18 个测试文件）
 npm run test:coverage  # 覆盖率门禁：语句 ≥90%、分支 ≥85%、函数 ≥90%、行 ≥90%
 ```
 
@@ -166,7 +166,7 @@ npm run serve        # 另一个终端保持运行
 node scripts/screenshots.mjs
 ```
 
-当前覆盖率：语句 96.29%、分支 92.36%、函数 100%、行 98.26%（7 个统计模块的单文件分支覆盖率均在 87.27% 以上）。统计范围是 5 个核心 `lib` 模块（`schedule`、`clockTracker`、`time`、`storage`、`customRules`）和 2 个 Hook（`useOcrClock`、`useMiniPlayer`），**不是整个仓库的行覆盖率**；App 提醒分发、OCR 预处理、音频与演示画面目前由其他测试或 E2E 覆盖。主题 token 与对比度由 [`src/lib/theme.test.ts`](src/lib/theme.test.ts)、[`src/components/Theme.test.tsx`](src/components/Theme.test.tsx) 和 PiP Hook 测试约束，视觉走查清单见 [`docs/visual-checklist.md`](docs/visual-checklist.md)。GitHub Actions 工作流 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) 在 Ubuntu 上执行 lint、类型检查、测试覆盖率与构建，在 Windows 上执行浏览器 E2E；E2E 失败时上传截图与 trace 产物。
+当前覆盖率：语句 96.45%、分支 92.62%、函数 100%、行 98.26%（7 个统计模块的单文件分支覆盖率均在 87.27% 以上）。统计范围是 5 个核心 `lib` 模块（`schedule`、`clockTracker`、`time`、`storage`、`customRules`）和 2 个 Hook（`useOcrClock`、`useMiniPlayer`），**不是整个仓库的行覆盖率**；App 提醒分发、OCR 预处理、音频与演示画面目前由其他测试或 E2E 覆盖。主题 token 与对比度由 [`src/lib/theme.test.ts`](src/lib/theme.test.ts)、[`src/components/Theme.test.tsx`](src/components/Theme.test.tsx) 和 PiP Hook 测试约束，视觉走查清单见 [`docs/visual-checklist.md`](docs/visual-checklist.md)。GitHub Actions 工作流 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) 在 Ubuntu 上执行 lint、类型检查、测试覆盖率与构建，在 Windows 上执行浏览器 E2E；E2E 失败时上传截图与 trace 产物。
 
 构建产物约 23 MB（主要是随应用分发的 OCR WASM 与模型），运行时不需要 `node_modules`。
 
@@ -207,6 +207,7 @@ dota2-resonance/
 │  │  ├─ ocr.ts               Tesseract 离线 Worker、帧预处理、OCR
 │  │  ├─ demoStream.ts        合成演示画面
 │  │  ├─ audio.ts             合成提示音与中文语音
+│  │  ├─ speech.ts            语音短名、时间分组与播报长度上限
 │  │  ├─ theme.ts            主界面与 PiP 共享的浅色 token 契约
 │  │  ├─ diagnostics.ts       仅本地的 OCR/提醒诊断事件
 │  │  ├─ storage.ts           localStorage 读取/校验/保存

@@ -11,6 +11,7 @@ import { playAlertChime, speakAlert, stopSpeech, unlockAudio } from './lib/audio
 import { emitDiagnostic } from './lib/diagnostics';
 import { ensureOcrWorker } from './lib/ocr';
 import { DEMO_START_SECONDS, dueAlerts } from './lib/schedule';
+import { buildSpeechText } from './lib/speech';
 import { loadState, saveState } from './lib/storage';
 import { formatGameClock, parseClockText } from './lib/time';
 import type { AlertSettings, SessionMode, TimerRule } from './types';
@@ -311,14 +312,8 @@ export default function App() {
     const smallestLead = Math.min(...fresh.map((alert) => alert.lead));
     if (settings.sound) playAlertChime(smallestLead);
     if (settings.voice) {
-      const sentence = fresh
-        .map((alert) =>
-          alert.lead === 0
-            ? `${alert.title}，现在刷新`
-            : `${Math.max(0, alert.remaining)}秒后，${alert.title}`,
-        )
-        .join('。');
-      speakAlert(`${sentence}。`);
+      const speechText = buildSpeechText(fresh);
+      if (speechText) speakAlert(speechText);
     }
 
     if (
