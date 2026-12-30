@@ -3,7 +3,7 @@ import { createWorker, OEM, PSM } from 'tesseract.js';
 import type { Roi } from '../types';
 import { MIN_OCR_CONFIDENCE } from './clockTracker';
 import { emitDiagnostic } from './diagnostics';
-import { parseClockText } from './time';
+import { parseClockCandidate } from './time';
 
 export type PreprocessVariant = 'binary' | 'gray';
 
@@ -233,9 +233,20 @@ export async function recognizeClockVariants(
     const raw = await recognize(canvas);
     const rawText = String(raw.text ?? '').trim();
     const confidence = Number(raw.confidence ?? 0);
-    const seconds = parseClockText(rawText);
-    if (seconds === null) continue;
-    const reading: OcrReading = { seconds, rawText, confidence, variant };
+    const candidate = parseClockCandidate(rawText);
+    if (!candidate) continue;
+    // Tesseract often reports 0 confidence for small HUD text even when it
+    // read a complete M:SS clock. An explicit separator is an unambiguous
+    // parse, so do not let that numeric confidence discard the reading.
+    const effectiveConfidence = candidate.explicitSeparator
+      ? Math.max(confidence, minConfidence)
+      : confidence;
+    const reading: OcrReading = {
+      seconds: candidate.seconds,
+      rawText,
+      confidence: effectiveConfidence,
+      variant,
+    };
     if (!best || confidence > best.confidence) best = reading;
     if (best.confidence >= minConfidence) return best;
   }

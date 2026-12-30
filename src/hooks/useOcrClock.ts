@@ -16,6 +16,9 @@ const INITIAL_STATUS: ClockStatus = {
   failedReads: 0,
 };
 
+/** Let OCR run roughly once per second so Tesseract leaves CPU/GPU headroom. */
+export const OCR_POLL_INTERVAL_MS = 800;
+
 /**
  * Runs the local OCR loop against the captured video element.
  *
@@ -272,7 +275,7 @@ export function useOcrClock({
         schedule(1600);
         return;
       }
-      schedule(240);
+      schedule(OCR_POLL_INTERVAL_MS);
     };
 
     void run();

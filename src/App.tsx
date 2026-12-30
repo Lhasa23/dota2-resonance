@@ -126,7 +126,9 @@ export default function App() {
     setCaptureBusy(true);
     try {
       const stream = await navigator.mediaDevices.getDisplayMedia({
-        video: { frameRate: { ideal: 30, max: 60 } },
+        // OCR only needs a new frame about once per second. Keeping capture at
+        // a low frame rate avoids competing with the game for GPU/CPU time.
+        video: { frameRate: { ideal: 2, max: 5 } },
         audio: false,
       });
       if (stream.getVideoTracks().length === 0) {

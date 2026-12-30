@@ -121,7 +121,7 @@ describe('App alert dispatch', () => {
 
 describe('capture resource constraints', () => {
   it('requests a low-frame-rate capture stream to keep game frame rate headroom', async () => {
-    const getDisplayMedia = vi.fn(async () => ({
+    const getDisplayMedia = vi.fn(async (_constraints: unknown) => ({
       getVideoTracks: () => [],
       getTracks: () => [],
     }));

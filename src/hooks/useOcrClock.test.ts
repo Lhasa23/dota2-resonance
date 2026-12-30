@@ -235,7 +235,7 @@ describe('useOcrClock', () => {
       useOcrClock({ active: true, videoRef, roi, onReading, onGameStart }),
     );
     await advance(1);
-    for (let index = 0; index < 4; index += 1) await advance(POLL);
+    for (let index = 0; index < 5; index += 1) await advance(POLL);
     expect(result.current.status.phase).toBe('locked');
 
     await advance(POLL); // first low clock sample only starts the candidate
@@ -245,7 +245,12 @@ describe('useOcrClock', () => {
     expect(result.current.status).toMatchObject({ phase: 'pregame', countdown: 89 });
     expect(onReading).toHaveBeenLastCalledWith(null);
     expect(onGameStart).not.toHaveBeenCalled();
-    expect(onReading.mock.calls.filter(([value]) => value !== null)).toEqual([[601]]);
+    expect(onReading.mock.calls.filter(([value]) => value !== null)).toEqual([
+      [601],
+      [601],
+      [601],
+      [601],
+    ]);
   });
 
   it('surfaces an OCR engine error, retries, and locks once readings return', async () => {
@@ -315,6 +320,15 @@ describe('useOcrClock', () => {
     expect(result.current.status.phase).toBe('locked');
     expect(onGameStart).toHaveBeenCalledTimes(1);
     expect(onReading).toHaveBeenLastCalledWith(19);
-    expect(onReading.mock.calls.filter(([value]) => value !== null)).toEqual([[601], [19]]);
+    expect(onReading.mock.calls.filter(([value]) => value !== null)).toEqual([
+      [601],
+      [601],
+      [601],
+      [601],
+      [16],
+      [17],
+      [18],
+      [19],
+    ]);
   });
 });

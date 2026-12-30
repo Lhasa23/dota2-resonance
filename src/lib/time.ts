@@ -22,12 +22,18 @@ export function formatDuration(totalSeconds: number): string {
   return hours > 0 ? `${hours}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
+export interface ParsedClock {
+  seconds: number;
+  /** True when the clock was matched through an explicit separator. */
+  explicitSeparator: boolean;
+}
+
 /**
- * Parse a flexible clock string. Accepts:
- *   "05:36", "5.36", "05 36", "1:05:36", "0536", "536", "05：36"
- * Falls back to null when the result is not a valid clock.
+ * Parse a flexible clock string and report whether an explicit separator was
+ * present. Explicit forms are much less ambiguous on a busy game HUD; the
+ * caller can trust them even when Tesseract's confidence is unreliable.
  */
-export function parseClockText(input: string): number | null {
+export function parseClockCandidate(input: string): ParsedClock | null {
   if (!input) return null;
   const text = input
     .replace(/[：﹕]/g, ':')
@@ -49,24 +55,35 @@ export function parseClockText(input: string): number | null {
       const minutes = Number(separated[2]);
       const seconds = Number(separated[3]);
       if (minutes > 59 || seconds > 59 || hours > 24) return null;
-      return hours * 3600 + minutes * 60 + seconds;
+      return { seconds: hours * 3600 + minutes * 60 + seconds, explicitSeparator: true };
     }
     const minutes = Number(separated[1]);
     const seconds = Number(separated[2]);
     if (seconds > 59 || minutes > 24 * 60) return null;
-    return minutes * 60 + seconds;
+    return { seconds: minutes * 60 + seconds, explicitSeparator: true };
   }
 
-  // If the colon was lost, only trust a string that is all digits (optionally
-  // split by a single space) with 3–4 digits.
+  // If the colon was lost, only trust a single compact 3–4 digit clock or
+  // exactly two digit groups such as "05 36". Multi-group OCR fragments like
+  // "17 0 0" (scores plus clock) or "0 5 0 3" are too ambiguous.
   const compact = text.replace(/ /g, '');
-  if (/^\d{3,4}$/.test(compact)) {
+  const compactShape = /^\d{3,4}$/.test(text) || /^\d{1,3} \d{2}$/.test(text);
+  if (compactShape && /^\d{3,4}$/.test(compact)) {
     const seconds = Number(compact.slice(-2));
     const minutes = Number(compact.slice(0, -2));
     if (seconds > 59) return null;
-    return minutes * 60 + seconds;
+    return { seconds: minutes * 60 + seconds, explicitSeparator: false };
   }
   return null;
+}
+
+/**
+ * Parse a flexible clock string. Accepts:
+ *   "05:36", "5.36", "05 36", "1:05:36", "0536", "536", "05：36"
+ * Falls back to null when the result is not a valid clock.
+ */
+export function parseClockText(input: string): number | null {
+  return parseClockCandidate(input)?.seconds ?? null;
 }
 
 /** Parse user-entered durations for the custom-event form. */
