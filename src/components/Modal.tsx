@@ -2,6 +2,15 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(',');
+
 export function Modal({
   open,
   onClose,
@@ -20,13 +29,44 @@ export function Modal({
   size?: 'sm' | 'md' | 'lg';
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!open) return;
+    const panel = panelRef.current;
+    if (!panel) return;
+    const restoreFocusTo =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.stopPropagation();
-        onClose();
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+
+      const focusable = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+        (element) => element.tabIndex !== -1,
+      );
+      if (focusable.length === 0) {
+        event.preventDefault();
+        panel.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      if (!panel.contains(active)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      } else if (event.shiftKey && active === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
       }
     };
     document.addEventListener('keydown', onKeyDown);
@@ -34,17 +74,21 @@ export function Modal({
     document.body.style.overflow = 'hidden';
     const focusTimer = window.setTimeout(() => {
       const target =
-        panelRef.current?.querySelector<HTMLElement>('[data-autofocus]') ??
-        panelRef.current?.querySelector<HTMLElement>('input, select, textarea') ??
-        panelRef.current?.querySelector<HTMLElement>('button');
-      target?.focus();
+        panel.querySelector<HTMLElement>('[data-autofocus]') ??
+        panel.querySelector<HTMLElement>('input, select, textarea') ??
+        panel.querySelector<HTMLElement>(FOCUSABLE_SELECTOR) ??
+        panel;
+      // Only focus once per open transition. Re-rendering with fresh parent
+      // callbacks or a ticking game clock must not re-run this effect.
+      if (!panel.contains(document.activeElement)) target.focus();
     }, 30);
     return () => {
       document.removeEventListener('keydown', onKeyDown);
       document.body.style.overflow = previousOverflow;
       window.clearTimeout(focusTimer);
+      if (restoreFocusTo?.isConnected) restoreFocusTo.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -61,6 +105,7 @@ export function Modal({
         aria-modal="true"
         aria-label={title}
         ref={panelRef}
+        tabIndex={-1}
       >
         <button className="icon-btn modal-close" type="button" aria-label="关闭" onClick={onClose}>
           <X size={18} />
