@@ -4,6 +4,7 @@ import {
   formatDuration,
   formatGameClock,
   gamePhaseLabel,
+  parseClockCandidate,
   parseClockText,
   parseDurationInput,
 } from './time';
@@ -56,6 +57,20 @@ describe('parseClockText', () => {
     '5 0 9',
   ])('rejects %j', (input) => {
     expect(parseClockText(input)).toBeNull();
+  });
+});
+
+describe('parseClockCandidate', () => {
+  it('can reject ambiguous spaced digit groups for OCR while keeping manual input flexible', () => {
+    expect(parseClockCandidate('05 36')).toMatchObject({ seconds: 336 });
+    expect(parseClockCandidate('2 20')).toMatchObject({ seconds: 140, explicitSeparator: false });
+
+    expect(parseClockCandidate('05 36', { allowSpacedGroups: false })).toBeNull();
+    expect(parseClockCandidate('2 20', { allowSpacedGroups: false })).toBeNull();
+    expect(parseClockCandidate('0536', { allowSpacedGroups: false })).toMatchObject({
+      seconds: 336,
+      explicitSeparator: false,
+    });
   });
 });
 

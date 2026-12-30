@@ -68,4 +68,38 @@ describe('useOcrClock diagnostics', () => {
     expect(onReading).toHaveBeenLastCalledWith(null);
     window.removeEventListener('resonance:diagnostic', listener);
   });
+
+  it('records raw OCR attempt text when no clock can be parsed, so missing minutes are diagnosable', async () => {
+    readMock.mockImplementationOnce(
+      async (_video, _roi, _crop, _out, onAttempt?: (attempt: unknown) => void) => {
+        onAttempt?.({ variant: 'binary', text: '2 20', confidence: 80 });
+        onAttempt?.({ variant: 'gray', text: '17 3', confidence: 40 });
+        return null;
+      },
+    );
+    const events: DiagnosticEvent[] = [];
+    const listener = (event: Event) => {
+      events.push((event as CustomEvent<DiagnosticEvent>).detail);
+    };
+    window.addEventListener('resonance:diagnostic', listener);
+
+    renderHook(() => useOcrClock({ active: true, videoRef, roi, onReading: vi.fn() }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+
+    const pass = events.find((event) => event.type === 'ocr-pass');
+    expect(pass).toMatchObject({
+      type: 'ocr-pass',
+      found: false,
+      phase: 'no-reading',
+      attempts: [
+        { variant: 'binary', rawText: '2 20', confidence: 80 },
+        { variant: 'gray', rawText: '17 3', confidence: 40 },
+      ],
+    });
+    expect(pass?.rawText).toContain('2 20');
+    expect(pass?.rawText).toContain('17 3');
+    window.removeEventListener('resonance:diagnostic', listener);
+  });
 });
