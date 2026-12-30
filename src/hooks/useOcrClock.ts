@@ -18,6 +18,12 @@ const INITIAL_STATUS: ClockStatus = {
 
 /** Let OCR run roughly once per second so Tesseract leaves CPU/GPU headroom. */
 export const OCR_POLL_INTERVAL_MS = 800;
+/** While confirming a fresh series, poll faster so early match cues are not missed. */
+export const OCR_CONFIRM_INTERVAL_MS = 350;
+/** Tick the locally interpolated clock at sub-second resolution between OCR passes. */
+export const OCR_TICK_INTERVAL_MS = 250;
+/** Stop extrapolating when OCR stays unreadable; the last confirmed value is kept. */
+export const OCR_EXTRAPOLATION_LIMIT_MS = 6000;
 
 /**
  * Runs the local OCR loop against the captured video element.
@@ -82,9 +88,28 @@ export function useOcrClock({
     let engineReady = false;
     let failedReads = 0;
     let successfulReads = 0;
-    let published = false;
     const cropCanvas = document.createElement('canvas');
     const outCanvas = document.createElement('canvas');
+    let anchorSeconds: number | null = null;
+    let anchorAt = 0;
+    let lastPublished: number | null = null;
+
+    const publish = (seconds: number | null) => {
+      if (seconds === lastPublished) return;
+      lastPublished = seconds;
+      onReadingRef.current(seconds);
+    };
+
+    // OCR runs about once per second. Between confirmed readings the clock
+    // keeps advancing locally, so a slow pass cannot jump over a 4s reminder
+    // window. The extrapolation is capped so a blind OCR loop never drifts
+    // indefinitely from the last confirmed game clock.
+    const ticker = window.setInterval(() => {
+      if (anchorSeconds === null) return;
+      const elapsedMs = performance.now() - anchorAt;
+      if (elapsedMs > OCR_EXTRAPOLATION_LIMIT_MS) return;
+      publish(anchorSeconds + Math.floor(elapsedMs / 1000));
+    }, OCR_TICK_INTERVAL_MS);
 
     setStatus({
       phase: 'loading',
@@ -143,6 +168,7 @@ export function useOcrClock({
         return;
       }
       let passStartedAt = performance.now();
+      let confirming = false;
       try {
         await ensureOcrWorker(onProgress);
         if (cancelled) return;
@@ -206,8 +232,9 @@ export function useOcrClock({
             failedStreak = 0;
             lastSuccessAt = Date.now();
             successfulReads += 1;
-            published = true;
-            onReadingRef.current(result.seconds);
+            anchorSeconds = result.seconds;
+            anchorAt = performance.now();
+            publish(result.seconds);
             setStatus({
               phase: 'locked',
               message: '已锁定 · 本地 OCR',
@@ -224,10 +251,8 @@ export function useOcrClock({
           } else if (result.phase === 'pregame') {
             failedStreak = 0;
             lastSuccessAt = Date.now();
-            if (published) {
-              onReadingRef.current(null);
-              published = false;
-            }
+            anchorSeconds = null;
+            publish(null);
             setStatus({
               phase: 'pregame',
               message: '赛前倒计时 · 号角后自动计时',
@@ -241,6 +266,7 @@ export function useOcrClock({
           } else if (result.phase === 'acquiring') {
             failedStreak = 0;
             lastSuccessAt = Date.now();
+            confirming = true;
             setStatus({
               phase: 'acquiring',
               message: '正在确认时钟…',
@@ -275,13 +301,14 @@ export function useOcrClock({
         schedule(1600);
         return;
       }
-      schedule(OCR_POLL_INTERVAL_MS);
+      schedule(confirming ? OCR_CONFIRM_INTERVAL_MS : OCR_POLL_INTERVAL_MS);
     };
 
     void run();
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
+      window.clearInterval(ticker);
       setOcrProgressListener(null);
     };
   }, [active, epoch, videoRef]);
