@@ -44,6 +44,7 @@
 - `npm run build`：通过。
 - `npm run e2e`：本地 **9/9** 场景通过（见 2.2）。
 - M1.5 提交 `202d2cf` 的 GitHub Actions：Linux 质量门禁与 Windows Chrome E2E **均成功**（run `52713570516`，Windows 作业完成于 2026-12-30T08:41:30Z）。这验证了 M1-R7：Windows runner 可实际执行浏览器 E2E，包括 `documentPictureInPicture` 与 Playwright 截图；runner 不需要额外安装 Chrome。
+- M2 准备最终提交 `eee0429` 的 GitHub Actions：Linux 质量门禁与 Windows Chrome E2E **均成功**（run `52718062726`，Windows 作业完成于 2026-12-30T09:11:26Z）；Windows E2E 跑通 **9 个场景**，包含 `getDisplayMedia` 生命周期。workflow 仅增加失败摘要注解与日志留存，没有改变 runner 的 Chrome 来源假设。
 
 ### 2.2 自动化场景（本地实跑）
 
@@ -87,6 +88,7 @@
 | 诊断事件与提醒数据缺失（M2 采集准备） | 采集脚本需要精确 OCR 每轮耗时/首次加载/提醒批次 | `37bd39b`：诊断单测、Hook 测试、App 集成测试先失败 | `4877516`：新增本地诊断事件；139 测试通过，分支覆盖率不低于门禁 |
 | 赛前“接下来”/PiP 仍显示未来提醒且倒计时为 `--:--`（M1-R6） | M1 审查遗留项；合成 E2E 复现赛前列表有 3 条未来提醒 | `04fe28f`：Hook 断言 + E2E 断言先失败 | `caa6aff`：`clockSeconds === null` 时返回空 upcoming；E2E I-01、PiP 测试通过 |
 | M1-R7：Windows CI E2E 未实跑 | M1 审查遗留项 | —（环境验证项） | `202d2cf` 的 GitHub Actions Windows E2E 实际成功；无需修改 workflow |
+| Windows runner 上 `getDisplayMedia` 生命周期测试过早读取视频尺寸（0×0） | CI run `52716857164` 的失败注解；track 为 live 且捕获已启动 | 失败记录：测试在 `videoWidth/videoHeight` 仍为 0 时断言尺寸 | `eee0429`：等待 `readyState >= 1` 且宽高 > 0；run `52718062726` 两个 job 均成功 |
 
 ## 3. 实机矩阵结果
 

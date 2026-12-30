@@ -150,5 +150,5 @@
 | `npm run test:coverage` | 核心 lib + 两个 Hook 的单元/组件/Hook 测试 | 已通过 |
 | `npm run e2e` | 浅色主题、`getDisplayMedia` 生命周期、合成演示、I-01 合成、手动、自定义事件、ROI、响应式 | 已通过（本地 9/9） |
 | `m2:session` | 本地字段采集脚本（OCR 耗时/首次加载/提醒延迟/可见性/PiP/CPU 采样/堆） | 已用合成演示做过脚本烟雾测试，**不是实机结果** |
-| Windows CI E2E | `windows-latest` + Chrome 自动执行 8 场景（M1.5 时点） | 已在 `202d2cf` 对应 run 成功；M2 新增场景后的结果见报告 |
+| Windows CI E2E | `windows-latest` + Chrome 自动执行 9 场景（含 `getDisplayMedia` 生命周期） | 已在 `eee0429` 对应 run `52718062726` 成功；详见报告 |
 | 实机矩阵 | 3 场真实对局、后台 30 分钟、通道/分辨率/暂停/睡眠 | **待用户在本机执行** |

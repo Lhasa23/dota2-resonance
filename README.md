@@ -4,7 +4,7 @@
 
 当前界面为 **Light Theme 首版**：暖白纸感底色、深墨文字、铜金主强调与 8 个重新校准的事件强调色。本里程碑不提供 Dark/Light 切换，主题切换与持久化保留到 M4。
 
-> **M2 状态**：真实环境 Beta 验证进行中。自动化、采集脚本与测试矩阵已就绪，但真实 Dota 2 对局、后台 30 分钟、通知/勿扰/TTS 等实机矩阵尚未执行；详见 [`docs/m2-validation-report.md`](docs/m2-validation-report.md)。合成演示不能替代实机结论。
+> **M2 状态**：真实环境 Beta 验证进行中。自动化、采集脚本与测试矩阵已就绪，本地 9 个 E2E 与 Windows CI 9 个 E2E（含 `getDisplayMedia` 生命周期）已通过；但真实 Dota 2 对局、后台 30 分钟、通知/勿扰/TTS 等实机矩阵尚未执行；详见 [`docs/m2-validation-report.md`](docs/m2-validation-report.md)。合成演示不能替代实机结论。
 
 ![首页](docs/screenshots/landing.png)
 
