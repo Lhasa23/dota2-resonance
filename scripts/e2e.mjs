@@ -802,6 +802,20 @@ try {
       );
 
       if (pipSupported) {
+        // The PiP DOM updates in a separate rendering path; under load the
+        // previous 10s batch can still be visible for a moment after the main
+        // page has already logged the 20s trio.
+        await page.waitForFunction(
+          () => {
+            const doc = window.documentPictureInPicture?.window?.document;
+            return Boolean(
+              doc?.getElementById('pip-flash')?.classList.contains('is-on') &&
+                (doc.getElementById('pip-flash-title')?.textContent ?? '').includes('20 秒后'),
+            );
+          },
+          undefined,
+          { timeout: 5000 },
+        );
         const pipFlash = await page.evaluate(() => {
           const doc = window.documentPictureInPicture.window.document;
           return {
