@@ -119,27 +119,31 @@ export function dueAlerts(
 export function upcomingAlerts(
   rules: TimerRule[],
   now: number,
-  options: AlertComputationOptions & { limit?: number; horizon?: number } = {},
+  options: AlertComputationOptions & { limit?: number } = {},
 ): AlertInstance[] {
   if (!Number.isFinite(now)) return [];
   const leads = effectiveLeads(options);
   if (leads.length === 0) return [];
-  const limit = options.limit ?? 8;
-  const horizon = Math.max(options.horizon ?? 3600, Math.max(...leads) + 120);
-  const from = Math.max(0, now + 1);
-  const to = now + horizon;
-  if (to < from) return [];
+  const limit = Math.max(0, Math.floor(options.limit ?? 8));
+  if (limit === 0) return [];
 
   const alerts: AlertInstance[] = [];
   for (const rule of rules) {
     if (!rule.enabled) continue;
-    const events = eventTimesBetween(rule, from, to);
-    for (const eventTime of events) {
-      for (const lead of leads) {
+    for (const lead of leads) {
+      // Each (rule, lead) is its own sorted stream of future alerts. Take at
+      // most `limit` entries from each stream so a single far-future or
+      // high-frequency rule can fill the requested list without scanning a
+      // global time window (and without ever treating 1h as a magic cutoff).
+      let cursor = Math.max(0, now + lead + 1);
+      for (let taken = 0; taken < limit; taken += 1) {
+        const [eventTime] = eventTimesBetween(rule, cursor, MAX_GAME_SECONDS);
+        if (eventTime === undefined) break;
         const alertTime = eventTime - lead;
         if (alertTime > now && alertTime >= 0) {
           alerts.push(makeAlert(rule, eventTime, alertTime, lead, now));
         }
+        cursor = eventTime + 1;
       }
     }
   }
