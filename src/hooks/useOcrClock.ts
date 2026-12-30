@@ -258,9 +258,13 @@ export function useOcrClock({
             successfulReads += 1;
             anchorSeconds = result.seconds;
             anchorAt = passStartedAt;
-            // While OCR was busy the game clock kept moving; publish the
-            // estimate for "now", not the stale value from pass start.
-            publish(result.seconds + Math.floor(Math.max(0, completedAt - passStartedAt) / 1000));
+            // While OCR was busy the game clock kept moving. Keep the reading
+            // itself for the first publication so a slow locking pass cannot
+            // jump straight over an early 4s reminder window (e.g. 00:05);
+            // the interpolation ticker catches up to "now" right afterwards.
+            const compensated =
+              result.seconds + Math.floor(Math.max(0, completedAt - passStartedAt) / 1000);
+            publish(lastPublished === null ? result.seconds : compensated);
             setStatus({
               phase: 'locked',
               message: '已锁定 · 本地 OCR',
