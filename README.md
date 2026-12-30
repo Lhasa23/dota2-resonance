@@ -176,6 +176,7 @@ M2 的实机验证**尚未完成**。已准备好的资产：
 - [`docs/m2-field-guide.md`](docs/m2-field-guide.md)：交给本机测试者的逐步操作清单与需回传的数据；
 - [`docs/m2-validation-report.md`](docs/m2-validation-report.md)：当前结论、自动化证据、未解决风险与待填结果；
 - `npm run m2:session`（[`scripts/m2-session.mjs`](scripts/m2-session.mjs)）：打开专用浏览器窗口并记录 OCR 每轮耗时/首次加载、**失败时各预处理版本的原始 OCR 文本**、提醒延迟、页面隐藏/PiP 时长、CDP 主线程占用与 JS 堆采样，以及整机 CPU、内存、Windows GPU 引擎利用率/显存压力（`systemPressure`），结束写到本地 `artifacts/m2/`；不保存捕获画面、不上传网络。原始 OCR 文本只来自时钟识别区域、会截断，仍保存在本机。
+- **结束采集**：推荐保留采集终端不动，另开一个终端运行 `npm run m2:stop`（[`scripts/m2-stop.mjs`](scripts/m2-stop.mjs)）。它会找到活跃会话、写入停止标记、等脚本写出 `summary.json` 并确认进程退出。也可以用 `npm run m2:session -- --seconds=1800` 定时自动结束。Windows/Git Bash 下 `npm run` 的 `Ctrl+C` 有时只结束 npm/cmd 外壳或让 Node 来不及收尾，表现为日志目录里只有 `events.jsonl`、没有 `summary.json`；此时以 `m2:stop` 或启动时打印的 `STOP` 文件路径为准。
 
 `m2:session` 的合成演示烟雾模式只用于验证采集链路，不能作为真实对局数据。真实客户端、3 场对局、PiP 开/关各 ≥30 分钟后台与音频/TTS 矩阵需要本机实测；无实测数据前 M2 不标记完成。
 

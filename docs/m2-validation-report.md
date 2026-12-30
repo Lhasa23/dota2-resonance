@@ -162,7 +162,7 @@
 5. **M1-R3 部分未完**：RuleDialog 独立组件测试与更广覆盖率范围仍未补齐；当前覆盖率口径仍是 7 个模块，不是全仓。
 6. **Windows E2E 的“测试捕获源”不是 Dota 2**：本地与 CI 的 `getDisplayMedia` 成功只证明 Chrome 测试捕获源链路；不能宣称真实窗口捕获已通过。
 7. **系统级指标口径仍需区分**：`m2:session` 的 `performance` 是渲染主线程 `TaskDuration` / JS 堆；新增的 `systemPressure` 是整机 CPU/内存与 Windows GPU 引擎/显存口径。GPU 计数器在远程/虚拟/受限环境可能不可用（summary 会以 `available`/`errors` 标明）；整机结果建议用任务管理器/性能监视器交叉核对，不能与渲染口径混用。
-8. **两次实机会话都缺少 `summary.json`**：只能从 `events.jsonl` 回算 OCR/采纳/提醒数据，无法核对整机 CPU/GPU/内存摘要，也看不到正常的会话结束流程；复测时请在运行 `m2:session` 的终端按 `Ctrl+C` 正常结束并确认写出摘要。
+8. **两次实机会话都缺少 `summary.json`**：只能从 `events.jsonl` 回算 OCR/采纳/提醒数据，无法核对整机 CPU/GPU/内存摘要，也看不到正常的会话结束流程。Windows/Git Bash 下 `npm run` 的 `Ctrl+C` 有时只结束 npm/cmd 外层或让 Node 来不及收尾；已新增 `npm run m2:stop`（[`scripts/m2-stop.mjs`](../scripts/m2-stop.mjs)）与会话目录下的 `STOP`/`active.json` 通道，并在信号处理中加入即时提示、页面/CDP 超时和 15 秒强制退出兜底。此前两次摘要无法补全；复测时请用 `npm run m2:stop` 结束并确认 `summary.json` 存在。
 
 ## 7. 处置结论
 

@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { appendFile, mkdir, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, unlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
@@ -26,12 +26,15 @@ const stamp = new Date().toISOString().replace(/[:.]/g, '-');
 const outDir = path.resolve('artifacts/m2', `${demo ? 'smoke-demo' : 'session'}-${stamp}`);
 const eventsPath = path.join(outDir, 'events.jsonl');
 const summaryPath = path.join(outDir, 'summary.json');
+const activePath = path.join(outDir, 'active.json');
+const stopFilePath = path.join(outDir, 'STOP');
 
 if (hasFlag('--help')) {
   console.log(
     [
       '用法：npm run m2:session -- [选项]',
-      '  默认打开有界面的 Chrome/Edge，供你手动捕获 Dota 2 窗口；按 Ctrl+C 结束并写出 summary.json。',
+      '  默认打开有界面的 Chrome/Edge，供你手动捕获 Dota 2 窗口。',
+      '  结束方式：运行终端按 Ctrl+C；或另开终端执行 npm run m2:stop（最可靠）。',
       '  --seconds=1800  定时结束（默认 0 表示不自动结束）',
       '  --port=4182     脚本自动启动的本地服务端口（也可用 APP_URL 复用已有服务）',
       '  --demo          自动进入合成演示，仅用于烟雾验证采集脚本，不能作为实机结论',
@@ -43,6 +46,13 @@ if (hasFlag('--help')) {
 }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+function withTimeout(promise, ms, label) {
+  let timer = 0;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${label} 超时（${ms}ms）`)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
 const round = (value, digits = 2) =>
   value === null || value === undefined ? null : Number(value.toFixed(digits));
 
@@ -342,23 +352,39 @@ let gpuProcess = null;
 let stopping = false;
 let lastSampleAt = 0;
 let lastPrintAt = 0;
+let stopWatchdog = 0;
 
-const stop = () => {
+const stop = (reason = '结束请求') => {
+  if (stopping) return;
   stopping = true;
+  console.log(`\n收到结束请求（${reason}），正在写入 summary.json…`);
+  // If browser/CDP shutdown hangs, still leave a bounded failure instead of
+  // making the terminal look unresponsive. events.jsonl is already on disk.
+  stopWatchdog = setTimeout(() => {
+    console.error('收尾超过 15 秒，强制退出；events.jsonl 已保存在日志目录中。');
+    process.exit(130);
+  }, 15000);
 };
-process.on('SIGINT', stop);
-process.on('SIGTERM', stop);
-browser.on('disconnected', stop);
-page.on('close', stop);
-page.on('crash', stop);
+process.on('SIGINT', () => stop('SIGINT / Ctrl+C'));
+process.on('SIGTERM', () => stop('SIGTERM'));
+process.on('SIGBREAK', () => stop('SIGBREAK'));
+process.on('SIGHUP', () => stop('SIGHUP'));
+browser.on('disconnected', () => stop('浏览器已断开'));
+page.on('close', () => stop('页面已关闭'));
+page.on('crash', () => stop('页面崩溃'));
 gpuProcess = startGpuSampler();
 process.on('exit', () => {
   if (gpuProcess) gpuProcess.kill();
+  if (serverProcess) serverProcess.kill();
 });
 
 async function drain() {
   try {
-    const batch = await page.evaluate(() => window.__m2Drain?.() ?? []);
+    const batch = await withTimeout(
+      page.evaluate(() => window.__m2Drain?.() ?? []),
+      3000,
+      'drain',
+    );
     if (batch.length > 0) {
       allEvents.push(...batch);
       await appendFile(
@@ -381,7 +407,7 @@ async function samplePerformance() {
     ...sampleHostMemory(),
   });
   try {
-    const result = await cdp.send('Performance.getMetrics');
+    const result = await withTimeout(cdp.send('Performance.getMetrics'), 3000, 'performance');
     const wanted = new Set([
       'TaskDuration',
       'ScriptDuration',
@@ -401,17 +427,32 @@ async function samplePerformance() {
   }
 }
 
+await writeFile(
+  activePath,
+  `${JSON.stringify({ pid: process.pid, port, appUrl: baseUrl, startedAt: startedIso }, null, 2)}\n`,
+  'utf8',
+);
+
 console.log(`M2 会话采集开始：${demo ? '合成演示烟雾测试（非实机）' : '实机/交互会话'}`);
 console.log(`应用地址：${baseUrl}`);
 console.log(`日志目录：${outDir}`);
 console.log(
-  '交互模式下请在打开的浏览器中手动捕获 Dota 2 窗口；按 Ctrl+C 结束并写入 summary.json。',
+  `结束方式：在本终端按 Ctrl+C；若 Ctrl+C 不生效，另开一个终端运行 npm run m2:stop` +
+    `（或创建文件 ${stopFilePath}），脚本会写完 summary.json 再退出。`,
+);
+console.log(
+  '交互模式下请在打开的浏览器中手动捕获 Dota 2 窗口；也可以用 npm run m2:session -- --seconds=1800 定时自动结束。',
 );
 
 await samplePerformance();
 lastSampleAt = Date.now();
 while (!stopping && Date.now() < endAt && browser.isConnected()) {
+  if (existsSync(stopFilePath)) {
+    stop(`停止文件 ${stopFilePath}`);
+    break;
+  }
   await sleep(1000);
+  if (stopping) break;
   const batch = await drain();
   if (Date.now() - lastSampleAt >= 5000) {
     lastSampleAt = Date.now();
@@ -431,6 +472,9 @@ while (!stopping && Date.now() < endAt && browser.isConnected()) {
   }
 }
 
+if (Date.now() >= endAt) {
+  console.log('\n已到 --seconds 指定的结束时间，正在写入 summary.json…');
+}
 await drain();
 await samplePerformance();
 await sleep(300);
@@ -527,7 +571,11 @@ const summary = {
     osRelease: os.release(),
     node: process.version,
     browser: browser.version() || 'unknown',
-    userAgent: await page.evaluate(() => navigator.userAgent).catch(() => 'unavailable'),
+    userAgent: await withTimeout(
+      page.evaluate(() => navigator.userAgent),
+      2000,
+      'userAgent',
+    ).catch(() => 'unavailable'),
   },
   counts: {
     events: allEvents.length,
@@ -616,6 +664,8 @@ const summary = {
 };
 
 await writeFile(summaryPath, `${JSON.stringify(summary, null, 2)}\n`, 'utf8');
+await unlink(activePath).catch(() => undefined);
+clearTimeout(stopWatchdog);
 console.log(`采集结束：${summaryPath}`);
 console.log(
   `摘要：OCR ${summary.counts.ocrPasses} 轮，提醒 ${summary.counts.alertInstances} 条，延迟 p95=${summary.reminders.latencySeconds.p95 ?? 'n/a'}s` +
@@ -624,7 +674,7 @@ console.log(
 );
 
 try {
-  await browser.close();
+  await withTimeout(browser.close(), 5000, 'browser close');
 } catch {
   // Browser already closed by the user.
 }
@@ -634,3 +684,4 @@ if (gpuProcess) {
   child.kill();
 }
 if (serverProcess) serverProcess.kill();
+process.exit(0);
