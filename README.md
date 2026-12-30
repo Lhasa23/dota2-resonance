@@ -131,7 +131,7 @@ npm run typecheck  # tsc --noEmit
 npm run build      # 生成 dist/
 npm run preview    # 使用 Vite 预览 dist，http://127.0.0.1:4173
 npm run serve      # 使用项目自带的零依赖 Node 静态服务，http://127.0.0.1:4173
-npm test           # 151 个单元/组件/Hook 测试（19 个测试文件）
+npm test           # 158 个单元/组件/Hook 测试（19 个测试文件）
 npm run test:coverage  # 覆盖率门禁：语句 ≥90%、分支 ≥85%、函数 ≥90%、行 ≥90%
 ```
 
@@ -162,7 +162,7 @@ npm run serve        # 另一个终端保持运行
 node scripts/screenshots.mjs
 ```
 
-当前覆盖率：语句 96.45%、分支 92.58%、函数 100%、行 98.26%（7 个统计模块的单文件分支覆盖率均在 87.27% 以上）。统计范围是 5 个核心 `lib` 模块（`schedule`、`clockTracker`、`time`、`storage`、`customRules`）和 2 个 Hook（`useOcrClock`、`useMiniPlayer`），**不是整个仓库的行覆盖率**；App 提醒分发、OCR 预处理、音频与演示画面目前由其他测试或 E2E 覆盖。主题 token 与对比度由 [`src/lib/theme.test.ts`](src/lib/theme.test.ts)、[`src/components/Theme.test.tsx`](src/components/Theme.test.tsx) 和 PiP Hook 测试约束，视觉走查清单见 [`docs/visual-checklist.md`](docs/visual-checklist.md)。GitHub Actions 工作流 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) 在 Ubuntu 上执行 lint、类型检查、测试覆盖率与构建，在 Windows 上执行浏览器 E2E；E2E 失败时上传截图与 trace 产物。
+当前覆盖率：语句 96.46%、分支 92.69%、函数 100%、行 98.27%（7 个统计模块的单文件分支覆盖率均在 87.27% 以上）。统计范围是 5 个核心 `lib` 模块（`schedule`、`clockTracker`、`time`、`storage`、`customRules`）和 2 个 Hook（`useOcrClock`、`useMiniPlayer`），**不是整个仓库的行覆盖率**；App 提醒分发、OCR 预处理、音频与演示画面目前由其他测试或 E2E 覆盖。主题 token 与对比度由 [`src/lib/theme.test.ts`](src/lib/theme.test.ts)、[`src/components/Theme.test.tsx`](src/components/Theme.test.tsx) 和 PiP Hook 测试约束，视觉走查清单见 [`docs/visual-checklist.md`](docs/visual-checklist.md)。GitHub Actions 工作流 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) 在 Ubuntu 上执行 lint、类型检查、测试覆盖率与构建，在 Windows 上执行浏览器 E2E；E2E 失败时上传截图与 trace 产物。
 
 构建产物约 23 MB（主要是随应用分发的 OCR WASM 与模型），运行时不需要 `node_modules`。
 
@@ -180,12 +180,13 @@ M2 的实机验证**尚未完成**。已准备好的资产：
 ## OCR 实现说明
 
 - 默认识别区域是画面顶部中央 `x=43%–57%, y=0%–5%`。真实 Dota HUD 的该区域除了时钟，还可能有双方分数、昼夜图标、面板雕饰等；因此使用 Tesseract 的 **稀疏文本模式（PSM 11）**，而不是单行模式。
+- 捕获流只请求 2–5fps 的帧率上限；OCR 串行执行，每轮完成后等待 800ms 再开始下一轮（约 1 次/秒），不会堆积并发任务或与游戏争抢高帧率捕获。
 - 每帧先做 3–4 倍放大、Otsu 二值化与反色（黑字白底）；如无有效读数，或读数置信度低于阈值，再用灰度版本重试，并在两者中选取置信度更高的有效结果；高置信度二值化结果会直接采用，避免额外识别开销。
-- 解析器优先匹配带 `:`/`.`/`;` 的 `MM:SS` 或 `H:MM:SS`；也兼容冒号丢失的四位数字，并忽略两侧的比分数字。会校验秒数不超过 59。
-- 时钟跟踪器有四态：`idle → acquiring → locked`，以及赛前 `pregame`。`acquiring` 需要至少 3 个读数、跨度 ≥1.2 秒、且确实出现过上升才锁定；连续的相同读数不会在倒计时中被误判为已开赛。置信度低于 35 的读数会被忽略（不会推进时钟，也不会在 `pregame`/`acquiring` 中覆盖倒计时状态或清零失败计数）。
+- 解析器优先匹配带 `:`/`.`/`;` 的 `MM:SS` 或 `H:MM:SS`，并忽略两侧数字。带明确分隔符的读数即使 Tesseract 原始置信度为 0 也视为可信（提升到 35 门槛）；冒号丢失时只接受纯 3–4 位数字（如 `0536`）或恰好两组 `05 36`，拒绝 `17 0 0`、`0 5 0 3` 这类把比分/其他 HUD 数字混入的片段。秒数必须不超过 59。
+- 时钟跟踪器有四态：`idle → acquiring → locked`，以及赛前 `pregame`。`acquiring` 需要至少 3 个读数、跨度 ≥1.2 秒、且确实出现过上升才锁定；连续的相同读数不会在倒计时中被误判为已开赛。无分隔符且置信度低于 35 的读数会被忽略（不会推进时钟，也不会在 `pregame`/`acquiring` 中覆盖倒计时状态或清零失败计数）。
 - 递减读数进入 `pregame`：此时不向调度器发布时间，主时钟清空；读数接近 `00:00`（≤5 秒）并开始上升后重新进入 `acquiring`，稳定后自动锁定并触发一次“新对局开始”回调以清空上一局已提醒键。误判为倒计时但实际持续上升的低时钟会由恢复逻辑重新捕获，不会永久卡住。从已锁定时钟确认进入的新对局倒计时会立即记下“新对局待清空”，因此即使 OCR 在号角前后出现长空档，锁定后仍会清空上一局已提醒键。
 - 锁定后时钟只接受不回退、且前进速度不快于真实经过时间（另加 1.5 秒容差）的读数；单帧异常跳变会被丢弃。点击“重新同步”或重选识别区域会清空时钟跟踪状态并重新确认，期间不触发提醒。
-- 识别循环串行执行：每轮 OCR 完成后再等待约 240ms 开始下一轮，不会堆积并发任务。
+- 识别循环串行执行：每轮 OCR 完成后再等待 800ms 开始下一轮，不会堆积并发任务。
 - 扫描一次通常需要数百毫秒；20 秒/10 秒提醒使用 4 秒容差窗口。若某轮 OCR 稍慢，提醒只会晚一点触发，仍会显示真实剩余秒数，并且不会把 20 秒提醒拖到 10 秒提醒之后重复播放。
 
 ## 项目结构
