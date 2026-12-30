@@ -114,6 +114,8 @@ export function useMiniPlayer({
   const pipWinRef = useRef<Window | null>(null);
   const pipRefs = useRef<PipRefs | null>(null);
   const flashTimerRef = useRef(0);
+  const generationRef = useRef(0);
+  const openingRef = useRef<Promise<void> | null>(null);
 
   const upcoming = useMemo(
     () =>
@@ -125,10 +127,12 @@ export function useMiniPlayer({
   );
 
   const close = useCallback(() => {
+    generationRef.current += 1;
     window.clearTimeout(flashTimerRef.current);
     const win = pipWinRef.current;
     pipWinRef.current = null;
     pipRefs.current = null;
+    openingRef.current = null;
     setOpen(false);
     setFlashData([]);
     if (win) {
@@ -145,56 +149,78 @@ export function useMiniPlayer({
       close();
       return;
     }
+    if (openingRef.current) {
+      return openingRef.current;
+    }
     const api = getPipApi();
     if (!api) {
       setError('当前浏览器不支持置顶小窗，请使用最新版 Chrome 或 Edge。');
       return;
     }
-    try {
-      const win = await api.requestWindow({
-        width: PIP_WINDOW_WIDTH,
-        height: PIP_WINDOW_HEIGHT,
-        disallowReturnToOpener: true,
-      });
-      const doc = win.document;
-      doc.title = '遗迹回响 · 实时提醒';
-      const meta = doc.createElement('meta');
-      meta.setAttribute('charset', 'utf-8');
-      doc.head.appendChild(meta);
-      const style = doc.createElement('style');
-      style.textContent = PIP_STYLE;
-      doc.head.appendChild(style);
-      doc.body.innerHTML = PIP_TEMPLATE;
-      doc.documentElement.lang = 'zh-CN';
-
-      const byId = (id: string) => doc.getElementById(id) as HTMLElement;
-      pipRefs.current = {
-        root: byId('pip-root'),
-        flash: byId('pip-flash'),
-        flashTitle: byId('pip-flash-title'),
-        flashHint: byId('pip-flash-hint'),
-        clock: byId('pip-clock'),
-        nextCd: byId('pip-next-cd'),
-        nextTitle: byId('pip-next-title'),
-        nextMeta: byId('pip-next-meta'),
-        list: byId('pip-list'),
-      };
-      pipWinRef.current = win;
-      setError(null);
-      setOpen(true);
-      win.addEventListener('pagehide', () => {
-        if (pipWinRef.current === win) {
-          window.clearTimeout(flashTimerRef.current);
-          pipWinRef.current = null;
-          pipRefs.current = null;
-          setOpen(false);
-          setFlashData([]);
+    const generation = generationRef.current;
+    const opening = (async () => {
+      try {
+        const win = await api.requestWindow({
+          width: PIP_WINDOW_WIDTH,
+          height: PIP_WINDOW_HEIGHT,
+          disallowReturnToOpener: true,
+        });
+        if (generation !== generationRef.current) {
+          // The session ended or the user closed the mini window while the
+          // browser was still creating it. Never leak an orphan PiP window.
+          try {
+            win.close();
+          } catch {
+            // The browser may already have discarded the pending window.
+          }
+          return;
         }
-      });
-    } catch (caught) {
-      console.error('[resonance] PiP failed', caught);
-      setError('无法打开置顶小窗；你的浏览器或系统可能暂时不允许 PiP。');
-    }
+        const doc = win.document;
+        doc.title = '遗迹回响 · 实时提醒';
+        const meta = doc.createElement('meta');
+        meta.setAttribute('charset', 'utf-8');
+        doc.head.appendChild(meta);
+        const style = doc.createElement('style');
+        style.textContent = PIP_STYLE;
+        doc.head.appendChild(style);
+        doc.body.innerHTML = PIP_TEMPLATE;
+        doc.documentElement.lang = 'zh-CN';
+
+        const byId = (id: string) => doc.getElementById(id) as HTMLElement;
+        pipRefs.current = {
+          root: byId('pip-root'),
+          flash: byId('pip-flash'),
+          flashTitle: byId('pip-flash-title'),
+          flashHint: byId('pip-flash-hint'),
+          clock: byId('pip-clock'),
+          nextCd: byId('pip-next-cd'),
+          nextTitle: byId('pip-next-title'),
+          nextMeta: byId('pip-next-meta'),
+          list: byId('pip-list'),
+        };
+        pipWinRef.current = win;
+        setError(null);
+        setOpen(true);
+        win.addEventListener('pagehide', () => {
+          if (pipWinRef.current === win) {
+            window.clearTimeout(flashTimerRef.current);
+            pipWinRef.current = null;
+            pipRefs.current = null;
+            setOpen(false);
+            setFlashData([]);
+          }
+        });
+      } catch (caught) {
+        if (generation === generationRef.current) {
+          console.error('[resonance] PiP failed', caught);
+          setError('无法打开置顶小窗；你的浏览器或系统可能暂时不允许 PiP。');
+        }
+      } finally {
+        if (generation === generationRef.current) openingRef.current = null;
+      }
+    })();
+    openingRef.current = opening;
+    return opening;
   }, [close]);
 
   const flash = useCallback((alerts: AlertInstance[]) => {
@@ -286,6 +312,8 @@ export function useMiniPlayer({
 
   useEffect(
     () => () => {
+      generationRef.current += 1;
+      openingRef.current = null;
       window.clearTimeout(flashTimerRef.current);
       pipWinRef.current?.close();
     },
