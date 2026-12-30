@@ -13,11 +13,13 @@ export function ClockCard({
   clockSeconds,
   mode,
   nextAlert,
+  hasEnabledRules,
   onSyncManual,
 }: {
   clockSeconds: number | null;
   mode: SessionMode;
   nextAlert: AlertInstance | null;
+  hasEnabledRules: boolean;
   onSyncManual: () => void;
 }) {
   const ready = clockSeconds !== null;
@@ -92,8 +94,20 @@ export function ClockCard({
             </span>
             <div>
               <span className="section-kicker">下一提醒</span>
-              <strong>{ready ? '当前没有待触发的提醒' : '等待游戏时钟'}</strong>
-              <p>{ready ? '在右侧开启至少一个事件，或添加自定义提醒。' : '识别到时钟后，这里会显示最近的提醒倒计时。'}</p>
+              <strong>
+                {ready
+                  ? hasEnabledRules
+                    ? '当前没有未来待触发的提醒'
+                    : '当前没有待触发的提醒'
+                  : '等待游戏时钟'}
+              </strong>
+              <p>
+                {ready
+                  ? hasEnabledRules
+                    ? '检查已开启的事件时间；过期的单次事件不会再次触发。'
+                    : '在右侧开启至少一个事件，或添加自定义提醒。'
+                  : '识别到时钟后，这里会显示最近的提醒倒计时。'}
+              </p>
             </div>
           </div>
         )}

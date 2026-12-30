@@ -86,11 +86,21 @@ export interface Roi {
 }
 
 export interface ClockStatus {
-  phase: 'idle' | 'loading' | 'searching' | 'locked' | 'stalled' | 'error';
+  phase:
+    | 'idle'
+    | 'loading'
+    | 'searching'
+    | 'acquiring'
+    | 'pregame'
+    | 'locked'
+    | 'stalled'
+    | 'error';
   message: string;
   rawText?: string;
   confidence?: number;
   lastReadingAt?: number;
+  /** Current countdown value while OCR sees the pre-game countdown. */
+  countdown?: number;
   successfulReads: number;
   failedReads: number;
 }

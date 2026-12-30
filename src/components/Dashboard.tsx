@@ -41,6 +41,7 @@ export function Dashboard({
   settings,
   clockSeconds,
   onClockChange,
+  onGameStart,
   onToggleRule,
   onAddCustom,
   onEditRule,
@@ -59,6 +60,7 @@ export function Dashboard({
   settings: AlertSettings;
   clockSeconds: number | null;
   onClockChange: (seconds: number | null) => void;
+  onGameStart?: () => void;
   onToggleRule: (id: string) => void;
   onAddCustom: () => void;
   onEditRule: (rule: TimerRule) => void;
@@ -189,6 +191,7 @@ export function Dashboard({
     videoRef,
     roi,
     onReading: onClockChange,
+    onGameStart,
   });
 
   const upcoming = useMemo(
@@ -282,6 +285,7 @@ export function Dashboard({
             clockSeconds={clockSeconds}
             mode={mode}
             nextAlert={nextAlert}
+            hasEnabledRules={rules.some((rule) => rule.enabled)}
             onSyncManual={() => setSyncOpen(true)}
           />
 

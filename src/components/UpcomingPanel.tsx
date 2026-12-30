@@ -56,7 +56,7 @@ export function UpcomingPanel({
             <span className="upcoming-empty-icon">
               <ListChecks size={20} />
             </span>
-            <p>现在没有待触发的提醒。开启右侧事件，或添加一个自定义提醒。</p>
+            <p>现在没有待触发的提醒。启用右侧事件，或添加一个未来时间的自定义提醒。</p>
           </div>
         )}
       </div>

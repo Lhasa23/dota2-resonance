@@ -22,23 +22,32 @@ const INITIAL_STATUS: ClockStatus = {
  * one finishes), so a slow device backs off naturally instead of piling up work.
  * Returning a new `resync` epoch restarts the loop and clears the clock tracker,
  * which is what the "重新同步" button and ROI re-selection use.
+ *
+ * While the tracker is acquiring/pregame it does NOT publish a clock; the
+ * parent clock display stays empty and no reminder can fire from a countdown
+ * or a single unconfirmed OCR reading. `onGameStart` fires once when a real
+ * post-horn clock locks so callers can clear the previous match's fired keys.
  */
 export function useOcrClock({
   active,
   videoRef,
   roi,
   onReading,
+  onGameStart,
 }: {
   active: boolean;
   videoRef: RefObject<HTMLVideoElement | null>;
   roi: Roi;
-  onReading: (seconds: number) => void;
+  onReading: (seconds: number | null) => void;
+  onGameStart?: () => void;
 }): { status: ClockStatus; resync: () => void } {
   const trackerRef = useRef(new ClockTracker());
   const roiRef = useRef(roi);
   roiRef.current = roi;
   const onReadingRef = useRef(onReading);
   onReadingRef.current = onReading;
+  const onGameStartRef = useRef(onGameStart);
+  onGameStartRef.current = onGameStart;
   const [epoch, setEpoch] = useState(0);
   const [status, setStatus] = useState<ClockStatus>(INITIAL_STATUS);
 
@@ -57,6 +66,10 @@ export function useOcrClock({
     }
 
     trackerRef.current.reset(null, performance.now());
+    // Never leave the previous value visible while a restarted/re-synced
+    // tracker is still acquiring. The app clock effect ignores null readings.
+    onReadingRef.current(null);
+
     let cancelled = false;
     let timer = 0;
     let failedStreak = 0;
@@ -65,6 +78,7 @@ export function useOcrClock({
     let engineReady = false;
     let failedReads = 0;
     let successfulReads = 0;
+    let published = false;
     const cropCanvas = document.createElement('canvas');
     const outCanvas = document.createElement('canvas');
 
@@ -100,7 +114,7 @@ export function useOcrClock({
       failedReads += 1;
       failedStreak += 1;
       if (lastSuccessAt > 0 && Date.now() - lastSuccessAt < 1800) {
-        // A single failed frame while otherwise locked should not flash a warning.
+        // A single failed frame while otherwise healthy should not flash a warning.
         setStatus((previous) => ({ ...previous, failedReads }));
         return;
       }
@@ -110,6 +124,7 @@ export function useOcrClock({
           phase: 'searching',
           message,
           failedReads,
+          countdown: undefined,
         }));
       } else {
         setStatus((previous) => ({ ...previous, failedReads }));
@@ -143,27 +158,67 @@ export function useOcrClock({
         );
         if (cancelled) return;
 
-        if (reading) {
-          const result = trackerRef.current.push(reading.seconds, performance.now());
-          if (result.accepted && result.seconds !== null) {
+        if (!reading) {
+          noteFailure('未找到时钟 · 请框选顶部中央的时钟区域');
+        } else {
+          const result = trackerRef.current.push(
+            reading.seconds,
+            performance.now(),
+            reading.confidence,
+          );
+          const rawText = reading.rawText.replace(/\s+/g, ' ').trim().slice(0, 28);
+
+          if (result.accepted && result.phase === 'locked' && result.seconds !== null) {
+            if (result.matchStarted) onGameStartRef.current?.();
             failedStreak = 0;
             lastSuccessAt = Date.now();
             successfulReads += 1;
+            published = true;
             onReadingRef.current(result.seconds);
             setStatus({
               phase: 'locked',
               message: '已锁定 · 本地 OCR',
-              rawText: reading.rawText.replace(/\s+/g, ' ').trim().slice(0, 28),
+              rawText,
               confidence: Math.round(reading.confidence),
               lastReadingAt: Date.now(),
               successfulReads,
               failedReads,
             });
-          } else {
+          } else if (result.phase === 'pregame') {
+            failedStreak = 0;
+            lastSuccessAt = Date.now();
+            if (published) {
+              onReadingRef.current(null);
+              published = false;
+            }
+            setStatus({
+              phase: 'pregame',
+              message: '赛前倒计时 · 号角后自动计时',
+              countdown: result.countdown,
+              rawText,
+              confidence: Math.round(reading.confidence),
+              lastReadingAt: Date.now(),
+              successfulReads,
+              failedReads,
+            });
+          } else if (result.phase === 'acquiring') {
+            failedStreak = 0;
+            lastSuccessAt = Date.now();
+            setStatus({
+              phase: 'acquiring',
+              message: '正在确认时钟…',
+              confidence: Math.round(reading.confidence),
+              lastReadingAt: Date.now(),
+              successfulReads,
+              failedReads,
+            });
+          } else if (result.rejectReason === 'low-confidence') {
+            noteFailure('时钟读数置信度不足 · 等待更清晰的画面');
+          } else if (result.reason === 'rejected') {
             noteFailure('时钟读数异常 · 可点击「重新同步」');
+          } else {
+            noteFailure('未找到时钟 · 请框选顶部中央的时钟区域');
           }
-        } else {
-          noteFailure('未找到时钟 · 请框选顶部中央的时钟区域');
         }
       } catch (error) {
         console.error('[resonance] OCR failure', error);
@@ -174,6 +229,7 @@ export function useOcrClock({
             phase: 'error',
             message: '识别引擎出错 · 稍后自动重试，或点击重新同步',
             failedReads,
+            countdown: undefined,
           }));
         }
         schedule(1600);

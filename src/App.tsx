@@ -118,6 +118,14 @@ export default function App() {
     [finishSession],
   );
 
+  const handleGameStart = useCallback(() => {
+    // A stabilised post-horn clock means a fresh match. Drop any keys/toasts
+    // from the previous match so early 00:xx reminders are never suppressed.
+    firedKeys.current = new Set();
+    setToasts([]);
+    stopSpeech();
+  }, []);
+
   const startCapture = useCallback(async () => {
     if (captureBusy) return;
     setLandingNotice(null);
@@ -363,6 +371,7 @@ export default function App() {
           settings={settings}
           clockSeconds={clockSeconds}
           onClockChange={setClockSeconds}
+          onGameStart={handleGameStart}
           onToggleRule={handleToggleRule}
           onAddCustom={() => setRuleDialog({ mode: 'add' })}
           onEditRule={(rule) => setRuleDialog({ mode: 'edit', rule })}

@@ -25,7 +25,14 @@ function normalizeRect(startX: number, startY: number, endX: number, endY: numbe
 function statusTone(status: ClockStatus): string {
   if (status.phase === 'locked') return 'is-locked';
   if (status.phase === 'error' || status.phase === 'stalled') return 'is-error';
-  if (status.phase === 'loading' || status.phase === 'searching') return 'is-searching';
+  if (
+    status.phase === 'loading' ||
+    status.phase === 'searching' ||
+    status.phase === 'acquiring' ||
+    status.phase === 'pregame'
+  ) {
+    return 'is-searching';
+  }
   return 'is-idle';
 }
 
@@ -142,7 +149,7 @@ export function CapturePreview({
           onPointerCancel={(event) => finishDrag(event, true)}
           aria-label="拖拽框选游戏时钟区域"
         >
-          <div className={`roi-box ${status.phase === 'loading' || status.phase === 'searching' ? 'is-scanning' : ''}`} style={{
+          <div className={`roi-box ${status.phase === 'loading' || status.phase === 'searching' || status.phase === 'acquiring' ? 'is-scanning' : ''}`} style={{
             left: `${shown.x * 100}%`,
             top: `${shown.y * 100}%`,
             width: `${shown.w * 100}%`,
@@ -153,7 +160,7 @@ export function CapturePreview({
             <span className="roi-corner corner-bl" />
             <span className="roi-corner corner-br" />
             <span className="roi-label">OCR · 游戏时钟</span>
-            {(status.phase === 'loading' || status.phase === 'searching') && (
+            {(status.phase === 'loading' || status.phase === 'searching' || status.phase === 'acquiring') && (
               <span className="roi-scan-line" />
             )}
           </div>
