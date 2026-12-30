@@ -1,6 +1,7 @@
 import { useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import { LockKeyhole, RotateCcw, ScanLine } from 'lucide-react';
 import { MIN_ROI_SIZE, type ClockStatus, type Roi, type SessionMode } from '../types';
+import { formatGameClock } from '../lib/time';
 
 function clamp01(value: number): number {
   return Math.min(1, Math.max(0, value));
@@ -116,10 +117,12 @@ export function CapturePreview({
     onRoiCommit();
   };
 
-  const rawText =
-    status.rawText && status.phase === 'locked'
+  const volatileText =
+    status.phase === 'locked' && status.rawText
       ? `最近读数 “${status.rawText}”${status.confidence ? ` · ${status.confidence}%` : ''}`
-      : '';
+      : status.phase === 'pregame' && status.countdown !== undefined
+        ? `倒计时 ${formatGameClock(status.countdown)}`
+        : '';
 
   return (
     <section className="capture-card card">
@@ -169,12 +172,21 @@ export function CapturePreview({
       </div>
 
       <div className="capture-status">
-        <div className={`ocr-state ${statusTone(status)}`} role="status" aria-live="polite">
+        <div className={`ocr-state ${statusTone(status)}`}>
           <span className="ocr-dot" />
-          <span className="ocr-message" data-testid="ocr-message">
+          <span
+            className="ocr-message"
+            role="status"
+            aria-live="polite"
+            data-testid="ocr-message"
+          >
             {status.message}
           </span>
-          {rawText && <span className="ocr-read">{rawText}</span>}
+          {volatileText && (
+            <span className="ocr-read" data-testid="ocr-volatile">
+              {volatileText}
+            </span>
+          )}
         </div>
         <div className="capture-tools">
           <button type="button" className="chip-btn" onClick={onResync}>
