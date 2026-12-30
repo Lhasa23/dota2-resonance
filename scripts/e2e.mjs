@@ -1,35 +1,14 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
+import { resolveBrowserPath } from './browser.mjs';
 
 const outDir = path.resolve('artifacts/e2e');
 await mkdir(outDir, { recursive: true });
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-function resolveChromePath() {
-  const candidates = [
-    process.env.CHROME_PATH,
-    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-    'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
-    'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-    'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
-    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-    '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
-    '/usr/bin/google-chrome',
-    '/usr/bin/google-chrome-stable',
-    '/usr/bin/chromium',
-    '/usr/bin/chromium-browser',
-  ].filter(Boolean);
-  const found = candidates.find((candidate) => existsSync(candidate));
-  if (!found) {
-    throw new Error('未找到可用的 Chrome/Edge。请通过 CHROME_PATH 指定浏览器可执行文件路径。');
-  }
-  return found;
-}
 
 /* --------------------------------------------------------------------------
    Server + browser lifecycle
@@ -108,7 +87,7 @@ async function newContext(viewport) {
   const context = await browser.newContext({
     viewport,
     deviceScaleFactor: 1,
-    colorScheme: 'dark',
+    colorScheme: 'light',
     locale: 'zh-CN',
   });
   await context.addInitScript(() => {
@@ -230,12 +209,236 @@ function toastTexts(entries) {
 
 const TRIO = ['强化神符', '莲花池', '野怪堆叠'];
 
+function parseCssColor(value) {
+  const text = String(value).trim();
+  const hex = text.match(/^#([0-9a-f]{6})$/i);
+  if (hex) {
+    const raw = hex[1];
+    return {
+      r: Number.parseInt(raw.slice(0, 2), 16),
+      g: Number.parseInt(raw.slice(2, 4), 16),
+      b: Number.parseInt(raw.slice(4, 6), 16),
+      a: 1,
+    };
+  }
+  const rgb = text.match(/^rgba?\(([^)]+)\)$/i);
+  if (rgb) {
+    const parts = rgb[1]
+      .split(/[,\s/]+/)
+      .filter(Boolean)
+      .map(Number);
+    if (parts.length >= 3) {
+      return { r: parts[0], g: parts[1], b: parts[2], a: parts[3] ?? 1 };
+    }
+  }
+  const srgb = text.match(/^color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s*\/\s*([\d.]+))?\)$/i);
+  if (srgb) {
+    return {
+      r: Number(srgb[1]) * 255,
+      g: Number(srgb[2]) * 255,
+      b: Number(srgb[3]) * 255,
+      a: srgb[4] === undefined ? 1 : Number(srgb[4]),
+    };
+  }
+  throw new Error(`unsupported CSS color: ${value}`);
+}
+
+function contrastRatio(first, second) {
+  const luminance = (color) => {
+    const channels = [color.r, color.g, color.b].map((value) => {
+      const channel = value / 255;
+      return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+  };
+  const a = luminance(first);
+  const b = luminance(second);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
+function durationMs(value) {
+  const text = String(value).trim();
+  if (text.endsWith('ms')) return Number.parseFloat(text);
+  if (text.endsWith('s')) return Number.parseFloat(text) * 1000;
+  return Number.NaN;
+}
+
+async function assertLightChrome(page, label) {
+  const audit = await page.evaluate(() => {
+    const luminance = ([r, g, b]) => {
+      const channels = [r, g, b].map((value) => {
+        const channel = value / 255;
+        return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+    };
+    const rootStyle = getComputedStyle(document.documentElement);
+    const darkLayers = [];
+    for (const element of document.querySelectorAll('body *')) {
+      if (element.closest('.video-frame')) continue;
+      // Primary/action buttons intentionally use the dark copper accent as a fill.
+      if (element.closest('button') || element.closest('[role="switch"]')) continue;
+      const rect = element.getBoundingClientRect();
+      if (rect.width * rect.height < 20_000) continue;
+      const style = getComputedStyle(element);
+      if (
+        style.display === 'none' ||
+        style.visibility === 'hidden' ||
+        Number(style.opacity) === 0 ||
+        style.backgroundClip === 'text' ||
+        style.webkitBackgroundClip === 'text'
+      ) {
+        continue;
+      }
+      for (const layer of [style.backgroundColor, style.backgroundImage]) {
+        for (const match of layer.matchAll(/rgba?\(([^)]+)\)/g)) {
+          const parts = match[1]
+            .split(/[,\s/]+/)
+            .filter(Boolean)
+            .map(Number);
+          const alpha = parts.length > 3 ? parts[3] : 1;
+          if (alpha < 0.8) continue;
+          const lum = luminance(parts.slice(0, 3));
+          if (lum < 0.25) {
+            darkLayers.push({
+              tag: element.tagName,
+              className: String(element.className).slice(0, 80),
+              value: match[0],
+              luminance: Number(lum.toFixed(3)),
+            });
+          }
+        }
+      }
+    }
+    return {
+      colorScheme: rootStyle.colorScheme || rootStyle.getPropertyValue('color-scheme'),
+      bodyBackground: getComputedStyle(document.body).backgroundColor,
+      darkLayers: darkLayers.slice(0, 12),
+    };
+  });
+  assert.ok(
+    audit.colorScheme.includes('light'),
+    `${label}: document must advertise color-scheme: light (got ${audit.colorScheme})`,
+  );
+  assert.ok(
+    contrastRatio(parseCssColor(audit.bodyBackground), { r: 20, g: 16, b: 10, a: 1 }) >= 10,
+    `${label}: body background must be warm paper, got ${audit.bodyBackground}`,
+  );
+  assert.deepEqual(
+    audit.darkLayers,
+    [],
+    `${label}: found dark page-chrome surfaces outside the video letterbox`,
+  );
+}
+
+async function assertNoClippedText(page, label) {
+  const clipped = await page.evaluate(() => {
+    const selectors = [
+      '.brand-name',
+      '.brand-sub',
+      '.meta-pill',
+      '.hero h1',
+      '.hero-lead',
+      '.btn-label strong',
+      '.btn-label small',
+      '.feature-card h3',
+      '.feature-card p',
+      '.landing-foot p',
+      '.foot-local',
+      '.mock-next-title',
+      '.mock-next small',
+      '.mock-alert-copy strong',
+      '.mock-alert-copy p',
+      '.mock-foot span',
+      '.clock-display',
+      '.section-kicker',
+      '.phase-chip',
+      '.clock-sub',
+      '.next-count span',
+      '.next-title',
+      '.next-meta',
+      '.next-empty strong',
+      '.next-empty p',
+      '.banner-copy strong',
+      '.banner-copy span',
+      '.banner-action',
+      '.capture-title h2',
+      '.mode-badge',
+      '.privacy-note',
+      '.ocr-message',
+      '.ocr-read',
+      '.chip-btn',
+      '.upcoming-head h2',
+      '.upcoming-badge',
+      '.upcoming-time span',
+      '.upcoming-time small',
+      '.upcoming-copy strong',
+      '.upcoming-copy span',
+      '.upcoming-foot',
+      '.upcoming-empty p',
+      '.events-head h2',
+      '.events-count',
+      '.events-tip',
+      '.event-title-row h3',
+      '.event-badge',
+      '.event-cadence',
+      '.event-copy p',
+      '.events-foot p',
+      '.manual-copy h2',
+      '.manual-copy p',
+      '.manual-points li',
+      '.dash-footer span',
+      '.topbar-btn span',
+      '.topbar-clock',
+      '.topbar-rule',
+      '.live-chip',
+      '.toast-meta',
+      '.toast-copy strong',
+      '.toast-copy p',
+      '.modal-header h2',
+      '.modal-eyebrow',
+      '.field-label',
+      '.field-hint',
+      '.setting-copy strong',
+      '.setting-copy p',
+      '.setting-note',
+      '.lead-big small',
+      '.lead-summary p',
+      '.settings-facts li',
+      '.settings-links a',
+      '.form-note',
+      '.form-error',
+      '.sync-copy',
+      '.confirm-body p',
+    ];
+    const hits = [];
+    for (const element of document.querySelectorAll(selectors.join(','))) {
+      const text = (element.textContent ?? '').replace(/\s+/g, ' ').trim();
+      if (!text) continue;
+      const style = getComputedStyle(element);
+      if (style.display === 'none' || style.visibility === 'hidden' || element.clientWidth <= 0) {
+        continue;
+      }
+      if (element.scrollWidth > element.clientWidth + 1) {
+        hits.push({
+          className: String(element.className),
+          text: text.slice(0, 60),
+          clientWidth: element.clientWidth,
+          scrollWidth: element.scrollWidth,
+        });
+      }
+    }
+    return hits;
+  });
+  assert.deepEqual(clipped, [], `${label}: text is horizontally clipped`);
+}
+
 /* --------------------------------------------------------------------------
    Scenarios
    -------------------------------------------------------------------------- */
 try {
   browser = await chromium.launch({
-    executablePath: resolveChromePath(),
+    executablePath: resolveBrowserPath(),
     headless: process.env.HEADED !== '1',
     args: ['--autoplay-policy=no-user-gesture-required', '--font-render-hinting=none'],
   });
@@ -245,6 +448,8 @@ try {
     async run(page, consoleErrors) {
       await page.goto(baseUrl, { waitUntil: 'networkidle' });
       await page.evaluate(() => document.fonts.ready);
+      await assertLightChrome(page, 'landing');
+      await assertNoClippedText(page, 'landing 1440');
       assert.equal(await page.title(), '遗迹回响 · Dota 2 节奏提醒');
       await page.getByRole('button', { name: /捕获 Dota 2 窗口/ }).waitFor();
       await page.getByRole('button', { name: /合成演示/ }).waitFor();
@@ -256,6 +461,79 @@ try {
       assert.match(bodyText, /本地/);
       await page.screenshot({ path: path.join(outDir, '01-landing.png') });
       void consoleErrors;
+    },
+  });
+
+  await runScenario({
+    name: 'light theme: focus ring, reduced motion, modals and toasts stay light and readable',
+    async run(page) {
+      await page.goto(baseUrl, { waitUntil: 'networkidle' });
+      await page.evaluate(() => document.fonts.ready);
+
+      await page.keyboard.press('Tab');
+      const focus = await page.evaluate(() => {
+        const element = document.activeElement;
+        const style = getComputedStyle(element);
+        return {
+          text: element?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+          outlineStyle: style.outlineStyle,
+          outlineWidth: Number.parseFloat(style.outlineWidth),
+          outlineColor: style.outlineColor,
+          background: getComputedStyle(document.body).backgroundColor,
+        };
+      });
+      assert.match(focus.text, /捕获 Dota 2 窗口/);
+      assert.equal(focus.outlineStyle, 'solid');
+      assert.ok(focus.outlineWidth >= 3, `focus ring width ${focus.outlineWidth}px`);
+      assert.ok(
+        contrastRatio(parseCssColor(focus.outlineColor), parseCssColor(focus.background)) >= 3,
+        'focus ring must have 3:1 contrast against the paper background',
+      );
+
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      const reducedDuration = await page
+        .locator('.hero-copy')
+        .evaluate((element) => getComputedStyle(element).animationDuration);
+      assert.ok(
+        durationMs(reducedDuration) <= 1,
+        `reduced-motion animation duration should collapse, got ${reducedDuration}`,
+      );
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+      await page.getByRole('button', { name: /手动计时/ }).click();
+      await page.waitForSelector('.dashboard-shell');
+      await assertLightChrome(page, 'manual dashboard');
+
+      await page.getByRole('button', { name: '打开提醒设置' }).click();
+      const settings = page.getByRole('dialog', { name: '提醒设置' });
+      await settings.waitFor();
+      await assertLightChrome(page, 'settings modal');
+      await assertNoClippedText(page, 'settings modal 1440');
+      await page.screenshot({ path: path.join(outDir, '10-settings-light.png') });
+
+      await page.locator('.switch[aria-label^="事件时刻再提醒一次"]').click();
+      await page.getByRole('button', { name: '完成' }).click();
+      await settings.waitFor({ state: 'detached' });
+
+      await page.getByRole('button', { name: '校准时钟' }).click();
+      await page.getByLabel('当前游戏时间').fill('06:00');
+      await page.getByRole('button', { name: '同步时钟' }).click();
+      await page.waitForFunction(() => window.__toastLog.length >= 3, undefined, {
+        timeout: 5000,
+      });
+      await assertLightChrome(page, 'toasts');
+      await assertNoClippedText(page, 'manual dashboard with toasts 1440');
+      await page.waitForTimeout(250);
+      await page.screenshot({ path: path.join(outDir, '11-toast-light.png') });
+
+      await page.getByRole('button', { name: '自定义事件' }).click();
+      const custom = page.getByRole('dialog', { name: '添加自定义事件' });
+      await custom.waitFor();
+      await assertLightChrome(page, 'custom event modal');
+      await assertNoClippedText(page, 'custom event modal 1440');
+      await page.screenshot({ path: path.join(outDir, '12-custom-event-light.png') });
+      await page.getByRole('button', { name: '取消' }).click();
+      await custom.waitFor({ state: 'detached' });
     },
   });
 
@@ -305,6 +583,40 @@ try {
         assert.match(pip.clock ?? '', /^\d{2}:\d{2}$/);
         assert.ok((pip.rows ?? 0) >= 1);
         assert.equal(await page.getByRole('button', { name: '关闭置顶小窗' }).count(), 1);
+
+        const pipTheme = await page.evaluate(() => {
+          const win = window.documentPictureInPicture.window;
+          const doc = win.document;
+          const root = win.getComputedStyle(doc.documentElement);
+          const colorOf = (selector) => win.getComputedStyle(doc.querySelector(selector)).color;
+          return {
+            colorScheme: root.colorScheme || root.getPropertyValue('color-scheme'),
+            surface: root.getPropertyValue('--pip-surface').trim(),
+            bodyBackground: win.getComputedStyle(doc.body).backgroundColor,
+            clock: colorOf('#pip-clock'),
+            brand: colorOf('.pip-brand'),
+            nextTitle: colorOf('#pip-next-title'),
+            nextMeta: colorOf('#pip-next-meta'),
+            row: colorOf('.pip-row'),
+          };
+        });
+        assert.match(pipTheme.colorScheme, /light/);
+        const pipSurface = parseCssColor(pipTheme.surface);
+        for (const [name, value, minimum] of [
+          ['clock', pipTheme.clock, 7],
+          ['brand', pipTheme.brand, 4.5],
+          ['next title', pipTheme.nextTitle, 4.5],
+          ['next meta', pipTheme.nextMeta, 4.5],
+          ['upcoming row', pipTheme.row, 4.5],
+        ]) {
+          const ratio = contrastRatio(parseCssColor(value), pipSurface);
+          assert.ok(ratio >= minimum, `PiP ${name} contrast ${ratio.toFixed(2)} < ${minimum}`);
+        }
+        assert.ok(
+          contrastRatio(parseCssColor(pipTheme.bodyBackground), { r: 20, g: 16, b: 10, a: 1 }) >=
+            10,
+          'PiP body must use the light paper background',
+        );
       }
 
       // 05:25 pull(20s), 05:35 pull(10s), 05:40 power/lotus/stack (20s each).
@@ -628,7 +940,7 @@ try {
   });
 
   await runScenario({
-    name: 'responsive: no horizontal overflow on landing and dashboard at 390/768/1280',
+    name: 'responsive: no overflow or clipped text on landing and dashboard at 390/768/1280/1440',
     viewport: { width: 390, height: 844 },
     async run(page) {
       await page.goto(baseUrl, { waitUntil: 'networkidle' });
@@ -636,6 +948,7 @@ try {
         { width: 390, height: 844 },
         { width: 768, height: 1024 },
         { width: 1280, height: 900 },
+        { width: 1440, height: 900 },
       ]) {
         await page.setViewportSize(viewport);
         await page.waitForTimeout(150);
@@ -647,6 +960,8 @@ try {
           overflow.scrollWidth <= overflow.innerWidth + 1,
           `landing overflows at ${viewport.width}px: ${overflow.scrollWidth} > ${overflow.innerWidth}`,
         );
+        await assertLightChrome(page, `landing ${viewport.width}`);
+        await assertNoClippedText(page, `landing ${viewport.width}`);
         if (viewport.width === 390) {
           await page.screenshot({
             path: path.join(outDir, '07-landing-mobile.png'),
@@ -655,6 +970,30 @@ try {
         }
       }
 
+      await page.getByRole('button', { name: /合成演示/ }).click();
+      await page.waitForSelector('.capture-card');
+      await page.waitForSelector('.upcoming-row');
+      for (const viewport of [
+        { width: 390, height: 844 },
+        { width: 768, height: 1024 },
+        { width: 1280, height: 900 },
+        { width: 1440, height: 900 },
+      ]) {
+        await page.setViewportSize(viewport);
+        await page.waitForTimeout(200);
+        const overflow = await page.evaluate(() => ({
+          scrollWidth: document.documentElement.scrollWidth,
+          innerWidth: window.innerWidth,
+        }));
+        assert.ok(
+          overflow.scrollWidth <= overflow.innerWidth + 1,
+          `capture dashboard overflows at ${viewport.width}px: ${overflow.scrollWidth} > ${overflow.innerWidth}`,
+        );
+        await assertLightChrome(page, `capture dashboard ${viewport.width}`);
+        await assertNoClippedText(page, `capture dashboard ${viewport.width}`);
+      }
+
+      await page.goto(baseUrl, { waitUntil: 'networkidle' });
       await page.setViewportSize({ width: 390, height: 844 });
       await page.getByRole('button', { name: /手动计时/ }).click();
       await page.waitForSelector('.dashboard-shell');
@@ -662,6 +1001,7 @@ try {
         { width: 390, height: 844 },
         { width: 768, height: 1024 },
         { width: 1280, height: 900 },
+        { width: 1440, height: 900 },
       ]) {
         await page.setViewportSize(viewport);
         await page.waitForTimeout(150);
@@ -673,6 +1013,8 @@ try {
           overflow.scrollWidth <= overflow.innerWidth + 1,
           `dashboard overflows at ${viewport.width}px: ${overflow.scrollWidth} > ${overflow.innerWidth}`,
         );
+        await assertLightChrome(page, `dashboard ${viewport.width}`);
+        await assertNoClippedText(page, `dashboard ${viewport.width}`);
         if (viewport.width === 390) {
           await page.screenshot({
             path: path.join(outDir, '08-dashboard-mobile.png'),
