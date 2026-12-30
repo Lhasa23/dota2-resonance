@@ -25,7 +25,7 @@ function normalizeRect(startX: number, startY: number, endX: number, endY: numbe
 
 function statusTone(status: ClockStatus): string {
   if (status.phase === 'locked') return 'is-locked';
-  if (status.phase === 'error' || status.phase === 'stalled') return 'is-error';
+  if (status.phase === 'error') return 'is-error';
   if (
     status.phase === 'loading' ||
     status.phase === 'searching' ||

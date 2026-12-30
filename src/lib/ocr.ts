@@ -212,26 +212,16 @@ export async function readClockFromVideo(
   outCanvas: HTMLCanvasElement,
 ): Promise<OcrReading | null> {
   const worker = await ensureOcrWorker();
-  let lastRaw = '';
-  let lastConfidence = 0;
   for (const variant of ['binary', 'gray'] as const) {
     const prepared = preprocessClockRegion(video, roi, cropCanvas, outCanvas, variant);
     if (!prepared) return null;
     const result = await worker.recognize(prepared);
     const rawText = String(result.data.text ?? '').trim();
     const confidence = Number(result.data.confidence ?? 0);
-    lastRaw = rawText;
-    lastConfidence = confidence;
     const seconds = parseClockText(rawText);
     if (seconds !== null) {
       return { seconds, rawText, confidence, variant };
     }
   }
-  // Expose the last attempt for diagnostics in the hook without throwing.
-  if (lastRaw || lastConfidence) {
-    return null;
-  }
   return null;
 }
-
-export { parseClockText };

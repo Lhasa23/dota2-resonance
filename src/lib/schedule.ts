@@ -156,7 +156,7 @@ export function upcomingAlerts(
   return alerts.slice(0, limit);
 }
 
-export function sortAlerts(alerts: AlertInstance[]): AlertInstance[] {
+function sortAlerts(alerts: AlertInstance[]): AlertInstance[] {
   // Lead 20 before 10 before 0 for alerts due at the same instant; power rune
   // and shrine outrank routine jungle cues, matching how players triage calls.
   return [...alerts].sort((a, b) => {
@@ -170,8 +170,3 @@ export function sortAlerts(alerts: AlertInstance[]): AlertInstance[] {
 
 /** Default game time at which the built-in demo starts (05:30). */
 export const DEMO_START_SECONDS = 5 * 60 + 30;
-
-export function ruleNextEvent(rule: TimerRule, now: number): number | null {
-  const [next] = eventTimesBetween(rule, Math.max(0, now), now + 24 * 60 * 60);
-  return next ?? null;
-}

@@ -5,7 +5,6 @@ import {
   DEMO_START_SECONDS,
   dueAlerts,
   eventTimesBetween,
-  ruleNextEvent,
   upcomingAlerts,
 } from './schedule';
 
@@ -124,7 +123,7 @@ describe('dueAlerts', () => {
   });
 
   it('handles overlapping events with priority order and distinct keys', () => {
-    // At 05:50 both power rune and lotus (06:00) get their 10s cue.
+    // At 05:50 power rune, lotus and the 06:00 camp refresh get their 10s cue.
     const alerts = dueAlerts(rules, 350, options);
     const atSix = alerts.filter((a) => a.eventTime === 360);
     expect(atSix.map((a) => a.ruleId)).toEqual(['builtin-power', 'builtin-lotus', 'builtin-stack']);
@@ -212,15 +211,6 @@ describe('upcomingAlerts', () => {
       [7260, 7240, 20],
       [7260, 7250, 10],
     ]);
-  });
-});
-
-describe('ruleNextEvent', () => {
-  it('finds the next occurrence at or after now', () => {
-    expect(ruleNextEvent(rules[0], 61)).toBe(120);
-    expect(ruleNextEvent(rules[0], 60)).toBe(60);
-    expect(ruleNextEvent(rules[3], 421)).toBe(840);
-    expect(ruleNextEvent(custom({}), 76)).toBeNull();
   });
 });
 

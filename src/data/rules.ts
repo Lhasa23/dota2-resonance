@@ -148,17 +148,10 @@ export const BUILTIN_RULES: TimerRule[] = [
   },
 ];
 
-export const BUILTIN_IDS = new Set(BUILTIN_RULES.map((rule) => rule.id));
-
 export function mergeBuiltinState(
   baseRules: TimerRule[],
   disabledBuiltinIds: Iterable<string>,
 ): TimerRule[] {
   const disabled = new Set(disabledBuiltinIds);
   return baseRules.map((rule) => ({ ...rule, enabled: !disabled.has(rule.id) }));
-}
-
-export function describeSchedule(rule: TimerRule): string {
-  if (!rule.builtin) return rule.cadence;
-  return rule.cadence;
 }

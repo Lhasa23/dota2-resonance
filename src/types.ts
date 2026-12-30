@@ -93,7 +93,6 @@ export interface ClockStatus {
     | 'acquiring'
     | 'pregame'
     | 'locked'
-    | 'stalled'
     | 'error';
   message: string;
   rawText?: string;
