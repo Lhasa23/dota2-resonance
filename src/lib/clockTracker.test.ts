@@ -344,6 +344,27 @@ describe('ClockTracker locked clock', () => {
     expect(tracker.push(150, 51_250)).toMatchObject({ accepted: true, seconds: 150 });
   });
 
+  it('accepts a small forward offset from a stale frame without locking out later correct readings', () => {
+    const tracker = new ClockTracker();
+    lockAt(tracker, 223);
+    // 0.87s later a fresh frame reads 3:46 while the previous frame said 3:43.
+    expect(tracker.push(226, 1250 + 870)).toMatchObject({
+      accepted: true,
+      seconds: 226,
+      phase: 'locked',
+    });
+    // Once the slightly-ahead reading is accepted, normal readings continue.
+    expect(tracker.push(231, 1250 + 4990)).toMatchObject({
+      accepted: true,
+      seconds: 231,
+    });
+    // A glued-score misread (e.g. 13:47 -> 347s or 25:05 -> 1505s) is still a jump.
+    expect(tracker.push(347, 1250 + 5990)).toMatchObject({
+      accepted: false,
+      rejectReason: 'jump',
+    });
+  });
+
   it('enters pregame for a new countdown after a completed match, with two confirmations', () => {
     const tracker = new ClockTracker();
     lockAt(tracker, 600);

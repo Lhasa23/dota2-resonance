@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DiagnosticEvent } from '../lib/diagnostics';
 import type { OcrReading } from '../lib/ocr';
 import { ensureOcrWorker, readClockFromVideo } from '../lib/ocr';
-import { OCR_POLL_INTERVAL_MS, useOcrClock } from './useOcrClock';
+import { OCR_EXTRAPOLATION_LIMIT_MS, OCR_POLL_INTERVAL_MS, useOcrClock } from './useOcrClock';
 
 vi.mock('../lib/ocr', () => ({
   ensureOcrWorker: vi.fn(
@@ -352,11 +352,14 @@ describe('useOcrClock', () => {
     await advance(2000);
     expect(publishedNumbers(onReading).at(-1)).toBeGreaterThanOrEqual(lockedAt + 1);
 
-    await advance(20000);
+    await advance(120000);
+    expect(publishedNumbers(onReading).at(-1)).toBeGreaterThanOrEqual(lockedAt + 60);
+
+    await advance(OCR_EXTRAPOLATION_LIMIT_MS);
     const finalValue = publishedNumbers(onReading).at(-1) ?? lockedAt;
     expect(result.current.status.phase).toBe('searching');
-    expect(finalValue).toBeLessThanOrEqual(lockedAt + 8);
-    expect(finalValue).toBeGreaterThanOrEqual(lockedAt + 1);
+    expect(finalValue).toBeLessThanOrEqual(lockedAt + Math.ceil(OCR_EXTRAPOLATION_LIMIT_MS / 1000));
+    expect(finalValue).toBeGreaterThanOrEqual(lockedAt + 60);
   });
 
   it('timestamps readings when OCR starts so variable OCR duration cannot trigger false jumps', async () => {
