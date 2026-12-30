@@ -6,7 +6,12 @@ import {
   CUSTOM_ICONS,
   ICON_LABELS,
 } from '../data/rules';
-import { formatDuration, formatGameClock, parseDurationInput } from '../lib/time';
+import {
+  CUSTOM_HINT_MAX,
+  CUSTOM_TITLE_MAX,
+  validateCustomDraft,
+} from '../lib/customRules';
+import { formatDuration, formatGameClock } from '../lib/time';
 import type { AccentKey, IconKey, TimerRule } from '../types';
 import { RuleIcon } from './Icon';
 import { Modal } from './Modal';
@@ -66,49 +71,28 @@ export function RuleDialog({
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const cleanTitle = title.trim();
-    if (!cleanTitle) {
-      setError('请给事件起一个名字。');
+    const validation = validateCustomDraft({
+      title,
+      hint,
+      startInput,
+      repeatMode,
+      intervalInput,
+    });
+    if (!validation.ok) {
+      setError(validation.error);
       return;
     }
-    const start = parseDurationInput(startInput);
-    if (start === null || start < 0) {
-      setError('首次触发时间无效。请使用 分:秒 格式（例如 20:00）。');
-      return;
-    }
-    if (repeatMode === 'once' && start === 0) {
-      setError('单次事件需要晚于 00:00；如果想从 00:00 开始循环，请选择“按间隔循环”。');
-      return;
-    }
-    if (start > 24 * 60 * 60 - 1) {
-      setError('首次触发时间不能超过 23:59:59。');
-      return;
-    }
-    let repeat = 0;
-    if (repeatMode === 'repeat') {
-      const parsed = parseDurationInput(intervalInput);
-      if (parsed === null || parsed < 10) {
-        setError('重复间隔至少为 10 秒，请使用 分:秒 格式（例如 03:00）。');
-        return;
-      }
-      repeat = parsed;
-    }
-
-    const cadence =
-      repeat === 0
-        ? `单次 · ${formatGameClock(start)}`
-        : `每 ${formatDuration(repeat)} · ${formatGameClock(start)} 起`;
-    const cleanHint = hint.trim().slice(0, 60);
+    const { values } = validation;
 
     onSave({
       id: initialRule?.id ?? makeCustomId(),
       kind: 'custom',
-      title: cleanTitle.slice(0, 20),
-      hint: cleanHint || '自定义提醒即将触发。',
+      title: values.title,
+      hint: values.hint,
       detail: '自定义提醒按设置的游戏时钟周期触发；修改调度不会影响其他事件。',
-      cadence,
+      cadence: values.cadence,
       enabled: initialRule?.enabled ?? true,
-      schedule: { start, repeat, offsets: [0] },
+      schedule: { start: values.start, repeat: values.repeat, offsets: [0] },
       accent,
       icon,
       builtin: false,
@@ -144,22 +128,22 @@ export function RuleDialog({
               data-autofocus
               type="text"
               value={title}
-              maxLength={20}
+              maxLength={CUSTOM_TITLE_MAX}
               placeholder="例如：肉山、赏金符、我的节奏"
               onChange={(event) => setTitle(event.target.value)}
             />
-            <span className="field-hint">最多 20 个字符，会显示在卡片和提醒里。</span>
+            <span className="field-hint">最多 {CUSTOM_TITLE_MAX} 个字符，会显示在卡片和提醒里。</span>
           </label>
           <label className="field">
             <span className="field-label">提醒备注</span>
             <input
               type="text"
               value={hint}
-              maxLength={60}
+              maxLength={CUSTOM_HINT_MAX}
               placeholder="例如：叫队友一起打，注意敌方动向"
               onChange={(event) => setHint(event.target.value)}
             />
-            <span className="field-hint">留空会使用默认提示。最多 60 个字符。</span>
+            <span className="field-hint">留空会使用默认提示。最多 {CUSTOM_HINT_MAX} 个字符。</span>
           </label>
         </div>
 

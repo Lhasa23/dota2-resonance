@@ -1,11 +1,10 @@
 import {
-  ACCENT_KEYS,
   BUILTIN_RULES,
-  CUSTOM_ICONS,
   DEFAULT_ALERT_SETTINGS,
   mergeBuiltinState,
 } from '../data/rules';
 import type { AlertSettings, TimerRule } from '../types';
+import { sanitizeCustomRule } from './customRules';
 
 const STORAGE_KEY = 'dota2-resonance:v1';
 
@@ -31,48 +30,6 @@ function storageAvailable(): boolean {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
-}
-
-/**
- * Only accepts custom rules that came from our own dialog. This keeps malformed
- * or hand-edited localStorage from scheduling thousands of alerts per second.
- */
-function sanitizeCustomRule(value: unknown): TimerRule | null {
-  if (!isRecord(value)) return null;
-  const id = typeof value.id === 'string' ? value.id : '';
-  const title = typeof value.title === 'string' ? value.title.trim().slice(0, 24) : '';
-  const hint = typeof value.hint === 'string' ? value.hint.trim().slice(0, 80) : '';
-  const schedule = isRecord(value.schedule) ? value.schedule : null;
-  if (!id.startsWith('custom-') || !title || !schedule) return null;
-  if (typeof schedule.start !== 'number' || !Number.isFinite(schedule.start)) return null;
-  if (typeof schedule.repeat !== 'number' || !Number.isFinite(schedule.repeat)) return null;
-  const start = Math.max(0, Math.min(24 * 60 * 60 - 1, Math.floor(schedule.start)));
-  const repeat = Math.max(0, Math.floor(schedule.repeat));
-  if (repeat > 0 && repeat < 10) return null;
-  if (repeat === 0 && start <= 0) return null;
-  const accent = ACCENT_KEYS.includes(value.accent as (typeof ACCENT_KEYS)[number])
-    ? (value.accent as TimerRule['accent'])
-    : 'cyan';
-  const icon = CUSTOM_ICONS.includes(value.icon as TimerRule['icon'])
-    ? (value.icon as TimerRule['icon'])
-    : 'timer';
-  const cadence =
-    typeof value.cadence === 'string' && value.cadence.trim()
-      ? value.cadence.trim().slice(0, 60)
-      : '';
-  return {
-    id,
-    kind: 'custom',
-    title,
-    hint: hint || '自定义提醒即将触发。',
-    detail: '自定义提醒按设置的游戏时钟周期触发。',
-    cadence,
-    enabled: value.enabled !== false,
-    schedule: { start, repeat, offsets: [0] },
-    accent,
-    icon,
-    builtin: false,
-  };
 }
 
 export function defaultState(): RestoredState {
@@ -147,14 +104,5 @@ export function saveState(rules: TimerRule[], settings: AlertSettings): void {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch {
     // Storage can be unavailable in private mode / sandboxed frames; timers still work.
-  }
-}
-
-export function clearSavedState(): void {
-  if (!storageAvailable()) return;
-  try {
-    window.localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // no-op
   }
 }
