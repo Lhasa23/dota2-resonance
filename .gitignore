@@ -8,3 +8,10 @@ test-results/
 *.log
 .DS_Store
 Thumbs.db
+
+# Internal prompts, planning notes and review documents (kept locally, not published)
+docs/roadmap.md
+docs/code-review-*.md
+docs/m1-review-*.md
+docs/repository-description*.md
+docs/session-prompt-*.md
