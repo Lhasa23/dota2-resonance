@@ -811,6 +811,11 @@ try {
         /倒计时 00:\d{2}/,
       );
       assert.equal(await page.evaluate(() => window.__toastLog.length), 0);
+      assert.equal(await page.locator('.upcoming-row').count(), 0);
+      assert.match(
+        await page.locator('[data-testid="upcoming-list"]').innerText(),
+        /现在没有待触发的提醒/,
+      );
       await page.screenshot({ path: path.join(outDir, '05b-pregame.png') });
 
       await page.waitForFunction(

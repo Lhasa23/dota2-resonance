@@ -216,6 +216,7 @@ describe('useMiniPlayer rendering', () => {
     const doc = pip.doc;
     expect(doc.getElementById('pip-clock')?.textContent).toBe('--:--');
     expect(doc.getElementById('pip-next-title')?.textContent).toBe('等待游戏时钟');
+    expect(doc.querySelectorAll('.pip-row')).toHaveLength(0);
 
     const disabled = BUILTIN_RULES.map((rule) => ({ ...rule, enabled: false }));
     rerender({ ...defaultProps, clockSeconds: 100, rules: disabled });
