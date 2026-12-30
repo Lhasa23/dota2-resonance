@@ -131,7 +131,7 @@ npm run typecheck  # tsc --noEmit
 npm run build      # 生成 dist/
 npm run preview    # 使用 Vite 预览 dist，http://127.0.0.1:4173
 npm run serve      # 使用项目自带的零依赖 Node 静态服务，http://127.0.0.1:4173
-npm test           # 170 个单元/组件/Hook 测试（19 个测试文件）
+npm test           # 171 个单元/组件/Hook 测试（19 个测试文件）
 npm run test:coverage  # 覆盖率门禁：语句 ≥90%、分支 ≥85%、函数 ≥90%、行 ≥90%
 ```
 
@@ -164,7 +164,7 @@ npm run serve        # 另一个终端保持运行
 node scripts/screenshots.mjs
 ```
 
-当前覆盖率：语句 96.7%、分支 92.97%、函数 100%、行 98.39%（7 个统计模块的单文件分支覆盖率均在 88.52% 以上）。统计范围是 5 个核心 `lib` 模块（`schedule`、`clockTracker`、`time`、`storage`、`customRules`）和 2 个 Hook（`useOcrClock`、`useMiniPlayer`），**不是整个仓库的行覆盖率**；App 提醒分发、OCR 预处理、音频与演示画面目前由其他测试或 E2E 覆盖。主题 token 与对比度由 [`src/lib/theme.test.ts`](src/lib/theme.test.ts)、[`src/components/Theme.test.tsx`](src/components/Theme.test.tsx) 和 PiP Hook 测试约束，视觉走查清单见 [`docs/visual-checklist.md`](docs/visual-checklist.md)。GitHub Actions 工作流 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) 在 Ubuntu 上执行 lint、类型检查、测试覆盖率与构建，在 Windows 上执行浏览器 E2E；E2E 失败时上传截图与 trace 产物。
+当前覆盖率：语句 96.7%、分支 93.01%、函数 100%、行 98.4%（7 个统计模块的单文件分支覆盖率均在 88.88% 以上）。统计范围是 5 个核心 `lib` 模块（`schedule`、`clockTracker`、`time`、`storage`、`customRules`）和 2 个 Hook（`useOcrClock`、`useMiniPlayer`），**不是整个仓库的行覆盖率**；App 提醒分发、OCR 预处理、音频与演示画面目前由其他测试或 E2E 覆盖。主题 token 与对比度由 [`src/lib/theme.test.ts`](src/lib/theme.test.ts)、[`src/components/Theme.test.tsx`](src/components/Theme.test.tsx) 和 PiP Hook 测试约束，视觉走查清单见 [`docs/visual-checklist.md`](docs/visual-checklist.md)。GitHub Actions 工作流 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) 在 Ubuntu 上执行 lint、类型检查、测试覆盖率与构建，在 Windows 上执行浏览器 E2E；E2E 失败时上传截图与 trace 产物。
 
 构建产物约 23 MB（主要是随应用分发的 OCR WASM 与模型），运行时不需要 `node_modules`。
 
@@ -184,6 +184,7 @@ M2 的实机验证**尚未完成**。已准备好的资产：
 - 默认识别区域是画面顶部中央 `x=45.5%–54.5%, y=0%–5%`。真实 Dota HUD 的该区域除了时钟，仍可能有双方分数、昼夜图标、面板雕饰等；因此使用 Tesseract 的 **稀疏文本模式（PSM 11）**，而不是单行模式。
 - 捕获流只请求 2–5fps 的帧率上限；OCR 串行执行，锁定后每轮完成等待 800ms 再开始下一轮（约 1 次/秒），不会堆积并发任务或与游戏争抢高帧率捕获。首次确认/重同步后的“正在确认时钟…”阶段会以 350ms 间隔快速采样，锁定后自动降回 800ms。
 - 每轮读数按**开始识别时**的时间戳校验和锚定，而不是按识别完成时；如果一轮 OCR 因机器繁忙慢了几秒，完成时会把读数按已流逝时间补偿后再发布，避免“OCR 变慢”被误判成时钟跳变（`jump`）。
+- 首次锁定（或重新同步后的首次锁定）会先发布**读数本身**，随后由插值时钟追到当前时间；否则一轮慢 OCR 可能把第一次发布值从 `00:07` 直接跳到 `00:09`，正好越过 `00:05` 这个 4 秒提醒窗口。
 - 时钟不会只在 OCR 通过时“跳一下”：每次确认读数后，界面和提醒使用每 250ms 检查一次、按真实经过时间逐秒推进的本地插值时钟；即使某轮 OCR 慢了几秒，也不会直接跳过 4 秒的提醒窗口。若持续读不到时钟，插值最多延续到最后一次确认读数后的 6 秒，随后停住并提示“未找到时钟”，避免无限漂移误报。
 - 每帧先做 3–4 倍放大、Otsu 二值化与反色（黑字白底）；如无有效读数，或读数置信度低于阈值，再用灰度版本重试，并在两者中选取置信度更高的有效结果；高置信度二值化结果会直接采用，避免额外识别开销。
 - Tesseract 以词为单位返回文本与位置坐标；解析器优先匹配带 `:`/`.`/`;` 的 `MM:SS` 或 `H:MM:SS`，并忽略两侧数字。带明确分隔符的读数即使 Tesseract 原始置信度为 0 也视为可信（提升到 35 门槛）。
