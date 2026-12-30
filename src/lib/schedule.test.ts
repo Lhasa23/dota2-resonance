@@ -189,6 +189,30 @@ describe('upcomingAlerts', () => {
     expect(upcomingAlerts(none, 100, options)).toEqual([]);
     expect(dueAlerts(none, 340, options)).toEqual([]);
   });
+
+  it('shows a single enabled event that starts hours from now', () => {
+    const farFuture = custom({
+      schedule: { start: 2 * 60 * 60, repeat: 0, offsets: [0] },
+    });
+    const upcoming = upcomingAlerts([farFuture], 2, { ...options, limit: 4 });
+    expect(upcoming.map((alert) => [alert.eventTime, alert.alertTime, alert.lead])).toEqual([
+      [7200, 7180, 20],
+      [7200, 7190, 10],
+    ]);
+  });
+
+  it('fills the requested list from one recurring rule whose first trigger is hours away', () => {
+    const periodicFar = custom({
+      schedule: { start: 7200, repeat: 60, offsets: [0] },
+    });
+    const upcoming = upcomingAlerts([periodicFar], 0, { ...options, limit: 4 });
+    expect(upcoming.map((alert) => [alert.eventTime, alert.alertTime, alert.lead])).toEqual([
+      [7200, 7180, 20],
+      [7200, 7190, 10],
+      [7260, 7240, 20],
+      [7260, 7250, 10],
+    ]);
+  });
 });
 
 describe('ruleNextEvent', () => {
