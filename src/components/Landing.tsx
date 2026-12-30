@@ -37,7 +37,7 @@ const FEATURES = [
   {
     icon: BellRing,
     title: '切到游戏也不漏',
-    text: '合成提示音、中文语音、系统通知和置顶小窗，多一层保障。',
+    text: '合成提示音、中文语音和置顶小窗，多一层保障。',
   },
   {
     icon: WandSparkles,

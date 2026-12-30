@@ -288,7 +288,7 @@ export function useMiniPlayer({
     if (rows.length === 0) {
       const empty = doc.createElement('div');
       empty.className = 'pip-empty';
-      empty.textContent = '提示音、语音与系统通知会在这里同步触发。';
+      empty.textContent = '提示音与语音会同步触发。';
       refs.list.appendChild(empty);
     } else {
       for (const alert of rows.slice(0, 4)) {

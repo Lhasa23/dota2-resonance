@@ -30,8 +30,6 @@ import { ClockSyncDialog } from './ClockSyncDialog';
 import { EventsPanel } from './EventsPanel';
 import { UpcomingPanel } from './UpcomingPanel';
 
-type PermissionState = NotificationPermission | 'unsupported';
-
 export interface MiniStatus {
   supported: boolean;
   open: boolean;
@@ -55,8 +53,6 @@ export function Dashboard({
   onDeleteRule,
   onOpenSettings,
   onExit,
-  notificationPermission,
-  onRequestNotifications,
   mini,
   onDismissPipError,
 }: {
@@ -75,8 +71,6 @@ export function Dashboard({
   onDeleteRule: (rule: TimerRule) => void;
   onOpenSettings: () => void;
   onExit: (notice?: string) => void;
-  notificationPermission: PermissionState;
-  onRequestNotifications: () => void;
   mini: MiniStatus;
   onDismissPipError: () => void;
 }) {
@@ -226,10 +220,6 @@ export function Dashboard({
     setSyncOpen(false);
   };
 
-  const showNotificationBanner =
-    settings.notifications &&
-    (notificationPermission === 'default' || notificationPermission === 'denied');
-
   return (
     <div className="dashboard-shell">
       <div className="dashboard-orb dash-orb-one" aria-hidden="true" />
@@ -298,31 +288,6 @@ export function Dashboard({
             hasEnabledRules={rules.some((rule) => rule.enabled)}
             onSyncManual={() => setSyncOpen(true)}
           />
-
-          {showNotificationBanner && (
-            <div className="dash-banner dash-banner-notify" role="status">
-              <span className="banner-icon">
-                <BellRing size={17} />
-              </span>
-              <div className="banner-copy">
-                <strong>
-                  {notificationPermission === 'default'
-                    ? '系统通知还没开启'
-                    : '系统通知被浏览器拒绝了'}
-                </strong>
-                <span>
-                  {notificationPermission === 'default'
-                    ? '切到 Dota 2 后，开启通知或置顶小窗更稳妥；提示音和语音仍会正常播放。'
-                    : '可以在地址栏左侧的站点设置中允许通知；声音、语音和置顶小窗仍然有效。'}
-                </span>
-              </div>
-              {notificationPermission === 'default' && (
-                <button type="button" className="banner-action" onClick={onRequestNotifications}>
-                  开启通知
-                </button>
-              )}
-            </div>
-          )}
 
           {mini.error && (
             <div className="dash-banner dash-banner-error" role="alert">

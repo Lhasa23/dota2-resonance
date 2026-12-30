@@ -1,19 +1,8 @@
-import {
-  BellRing,
-  Check,
-  ExternalLink,
-  Mic,
-  RotateCcw,
-  TimerReset,
-  Volume2,
-  Zap,
-} from 'lucide-react';
+import { Check, ExternalLink, Mic, RotateCcw, TimerReset, Volume2, Zap } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { LEAD_TIMES, RULES_PATCH } from '../data/rules';
 import type { AlertSettings } from '../types';
 import { Modal } from './Modal';
-
-type PermissionState = NotificationPermission | 'unsupported';
 
 function SettingRow({
   icon,
@@ -21,26 +10,22 @@ function SettingRow({
   description,
   checked,
   onChange,
-  disabled = false,
   note,
-  noteTone = 'normal',
 }: {
   icon: ReactNode;
   title: string;
   description: string;
   checked: boolean;
   onChange: () => void;
-  disabled?: boolean;
   note?: string;
-  noteTone?: 'normal' | 'warning';
 }) {
   return (
-    <div className={`setting-row ${disabled ? 'is-disabled' : ''}`}>
+    <div className="setting-row">
       <span className="setting-icon">{icon}</span>
       <div className="setting-copy">
         <strong>{title}</strong>
         <p>{description}</p>
-        {note && <span className={`setting-note setting-note-${noteTone}`}>{note}</span>}
+        {note && <span className="setting-note">{note}</span>}
       </div>
       <button
         type="button"
@@ -48,7 +33,6 @@ function SettingRow({
         role="switch"
         aria-checked={checked}
         aria-label={`${title}：${checked ? '已开启' : '已关闭'}`}
-        disabled={disabled}
         onClick={onChange}
       >
         <span />
@@ -60,30 +44,16 @@ function SettingRow({
 export function SettingsDialog({
   open,
   settings,
-  permission,
   onChange,
   onReset,
   onClose,
 }: {
   open: boolean;
   settings: AlertSettings;
-  permission: PermissionState;
   onChange: (patch: Partial<AlertSettings>) => void;
   onReset: () => void;
   onClose: () => void;
 }) {
-  let permissionNote = '打开后会请求浏览器通知权限；只有页面不在前台时才会弹系统通知。';
-  let permissionTone: 'normal' | 'warning' = 'normal';
-  if (permission === 'granted') {
-    permissionNote = '已授权：切换到 Dota 2 后，浏览器会弹出系统通知。';
-  } else if (permission === 'denied') {
-    permissionNote = '权限被拒绝：请点击地址栏左侧的站点设置图标，将“通知”改为允许。';
-    permissionTone = 'warning';
-  } else if (permission === 'unsupported') {
-    permissionNote = '当前浏览器不支持系统通知；提示音、语音和置顶小窗仍可使用。';
-    permissionTone = 'warning';
-  }
-
   return (
     <Modal
       open={open}
@@ -144,7 +114,7 @@ export function SettingsDialog({
         <section className="settings-section" aria-label="提醒通道">
           <div className="settings-section-head">
             <h3>提醒通道</h3>
-            <span className="settings-version">多通道同时生效</span>
+            <span className="settings-version">声音与语音</span>
           </div>
           <div className="settings-list">
             <SettingRow
@@ -160,16 +130,6 @@ export function SettingsDialog({
               description="使用系统自带中文语音，简短朗读事件简称与剩余秒数；多事件合并为一句，没有中文语音包时会自动跳过。"
               checked={settings.voice}
               onChange={() => onChange({ voice: !settings.voice })}
-            />
-            <SettingRow
-              icon={<BellRing size={18} />}
-              title="系统通知"
-              description="切到 Dota 2 或最小化浏览器后，用系统通知弹出提醒；多个事件合并成一条。"
-              checked={settings.notifications}
-              onChange={() => onChange({ notifications: !settings.notifications })}
-              disabled={permission === 'unsupported'}
-              note={permissionNote}
-              noteTone={permissionTone}
             />
           </div>
         </section>

@@ -254,7 +254,6 @@ const context = await browser.newContext({
 await context.addInitScript(() => {
   const state = {
     events: [],
-    seenToasts: new WeakSet(),
     lastSignature: '',
   };
   window.__m2Recorder = state;
@@ -278,7 +277,6 @@ await context.addInitScript(() => {
       clock: text('[data-testid="game-clock"]'),
       ocrMessage: text('[data-testid="ocr-message"]'),
       ocrVolatile: text('[data-testid="ocr-volatile"]'),
-      toastCount: document.querySelectorAll('.toast').length,
       hidden: document.hidden,
       visibility: document.visibilityState,
       hasFocus: document.hasFocus(),
@@ -304,52 +302,14 @@ await context.addInitScript(() => {
     state.lastSignature = signature;
     push({ kind: 'state', state: current });
   };
-  const scanToasts = () => {
-    document.querySelectorAll('.toast').forEach((element) => {
-      if (state.seenToasts.has(element)) return;
-      state.seenToasts.add(element);
-      const meta =
-        element.querySelector('.toast-meta')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
-      const title =
-        element.querySelector('.toast-copy strong')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
-      const hint =
-        element.querySelector('.toast-copy p')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
-      const clock = text('[data-testid="game-clock"]');
-      const leadMatch = meta.match(/提前\s*(\d+)\s*秒/);
-      const remainingMatch = title.match(/^(\d+)\s*秒后/);
-      const lead = leadMatch ? Number(leadMatch[1]) : meta.includes('事件时刻') ? 0 : null;
-      const remaining = remainingMatch
-        ? Number(remainingMatch[1])
-        : title.startsWith('现在')
-          ? 0
-          : null;
-      const latencySeconds =
-        lead !== null && remaining !== null ? Math.max(0, lead - remaining) : null;
-      push({
-        kind: 'toast',
-        meta,
-        title,
-        hint,
-        clock,
-        lead,
-        remaining,
-        latencySeconds,
-        state: snapshot(),
-      });
-    });
-  };
-  const scan = () => {
-    scanState();
-    scanToasts();
-  };
   const install = () => {
-    new MutationObserver(scan).observe(document.documentElement, {
+    new MutationObserver(scanState).observe(document.documentElement, {
       childList: true,
       subtree: true,
       characterData: true,
     });
-    setInterval(scan, 500);
-    scan();
+    setInterval(scanState, 500);
+    scanState();
   };
   if (document.documentElement) install();
   else document.addEventListener('DOMContentLoaded', install, { once: true });
@@ -484,7 +444,16 @@ const ocrPasses = diagnostics.filter(
 );
 const workerReady = diagnostics.filter((event) => event.type === 'ocr-worker-ready');
 const alertDiagnostics = diagnostics.filter((event) => event.type === 'alerts');
-const toasts = allEvents.filter((event) => event.kind === 'toast');
+const reminderEvents = alertDiagnostics.flatMap((event) =>
+  (event.alerts ?? []).map((alert) => ({
+    ...alert,
+    at: event.at,
+    gameClock: event.gameClock,
+    hidden: event.hidden,
+    pipOpen: event.pipOpen,
+    latencySeconds: alert.lead > 0 ? Math.max(0, alert.lead - alert.remaining) : 0,
+  })),
+);
 const stateEvents = allEvents.filter((event) => event.kind === 'state');
 const sample = (key) =>
   performanceSamples.map((entry) => entry[key]).filter((value) => Number.isFinite(value));
@@ -568,7 +537,6 @@ const summary = {
     ocrErrors: diagnostics.filter((event) => event.type === 'ocr-error').length,
     alertBatches: alertDiagnostics.length,
     alertInstances: alertDiagnostics.reduce((sum, event) => sum + (event.alerts?.length ?? 0), 0),
-    toasts: toasts.length,
     stateChanges: stateEvents.length,
   },
   ocr: {
@@ -576,9 +544,9 @@ const summary = {
     workerReadyMs: describe(workerReady.map((event) => event.durationMs)),
   },
   reminders: {
-    latencySeconds: describe(toasts.map((toast) => toast.latencySeconds)),
-    byTitle: toasts.reduce((accumulator, toast) => {
-      const title = toast.title || 'unknown';
+    latencySeconds: describe(reminderEvents.map((reminder) => reminder.latencySeconds)),
+    byTitle: reminderEvents.reduce((accumulator, reminder) => {
+      const title = reminder.title || 'unknown';
       accumulator[title] = (accumulator[title] ?? 0) + 1;
       return accumulator;
     }, {}),
@@ -650,7 +618,7 @@ const summary = {
 await writeFile(summaryPath, `${JSON.stringify(summary, null, 2)}\n`, 'utf8');
 console.log(`采集结束：${summaryPath}`);
 console.log(
-  `摘要：OCR ${summary.counts.ocrPasses} 轮，提醒 ${summary.counts.toasts} 条，延迟 p95=${summary.reminders.latencySeconds.p95 ?? 'n/a'}s` +
+  `摘要：OCR ${summary.counts.ocrPasses} 轮，提醒 ${summary.counts.alertInstances} 条，延迟 p95=${summary.reminders.latencySeconds.p95 ?? 'n/a'}s` +
     ` | CPU p95=${summary.systemPressure.cpuPercent.p95 ?? 'n/a'}% 内存 p95=${summary.systemPressure.memoryUsedPercent.p95 ?? 'n/a'}%` +
     ` GPU 峰值=${summary.systemPressure.gpu.engineUtilizationMaxPct.max ?? 'n/a'}%`,
 );

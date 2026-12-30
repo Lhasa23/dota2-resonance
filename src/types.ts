@@ -29,7 +29,7 @@ export interface TimerRule {
   id: string;
   kind: RuleKind;
   title: string;
-  /** One-line actionable cue shown in notifications. */
+  /** One-line actionable cue shown in alert details. */
   hint: string;
   detail: string;
   /** Human-readable schedule description for the rule card. */
@@ -62,7 +62,6 @@ export interface AlertInstance {
 export interface AlertSettings {
   sound: boolean;
   voice: boolean;
-  notifications: boolean;
   /** Alert again when the event actually fires. Default off. */
   alertAtEvent: boolean;
 }

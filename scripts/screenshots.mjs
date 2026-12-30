@@ -18,26 +18,6 @@ const context = await browser.newContext({
   colorScheme: 'light',
   locale: 'zh-CN',
 });
-await context.addInitScript(() => {
-  window.__toastCount = 0;
-  const install = () => {
-    const seen = new WeakSet();
-    const scan = () => {
-      document.querySelectorAll('.toast').forEach((element) => {
-        if (seen.has(element)) return;
-        seen.add(element);
-        window.__toastCount += 1;
-      });
-    };
-    new MutationObserver(scan).observe(document.documentElement, {
-      childList: true,
-      subtree: true,
-    });
-    scan();
-  };
-  if (document.documentElement) install();
-  else document.addEventListener('DOMContentLoaded', install, { once: true });
-});
 const page = await context.newPage();
 await page.goto(baseUrl, { waitUntil: 'networkidle' });
 await page.evaluate(() => document.fonts.ready);
@@ -76,10 +56,6 @@ if (pipSupported) {
   await page.getByRole('button', { name: '关闭置顶小窗' }).click();
   await page.waitForFunction(() => !window.documentPictureInPicture?.window);
 }
-
-await page.waitForFunction(() => window.__toastCount >= 4, undefined, { timeout: 30000 });
-await page.waitForTimeout(700);
-await page.screenshot({ path: path.join(outDir, 'alerts.png') });
 
 await page.goto(baseUrl, { waitUntil: 'networkidle' });
 await page.getByRole('button', { name: /手动计时/ }).click();

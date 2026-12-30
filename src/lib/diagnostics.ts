@@ -34,7 +34,6 @@ export type DiagnosticEvent =
       gameClock: number;
       hidden: boolean;
       pipOpen: boolean;
-      permission: string;
       channels: AlertSettings;
       alerts: Array<{
         key: string;

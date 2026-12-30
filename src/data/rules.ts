@@ -7,7 +7,6 @@ export const ALERT_TOLERANCE_SECONDS = 4;
 export const DEFAULT_ALERT_SETTINGS: AlertSettings = {
   sound: true,
   voice: true,
-  notifications: true,
   alertAtEvent: false,
 };
 

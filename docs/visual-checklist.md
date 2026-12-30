@@ -1,7 +1,7 @@
 # Light Theme 首版 · 视觉与可访问性走查清单
 
 - **日期**：2026-12-30
-- **范围**：M1.5 全量浅色首版（首页、仪表盘、弹窗、Toast、Banner、PiP）
+- **范围**：M1.5 全量浅色首版（首页、仪表盘、弹窗、Banner、PiP）；Toast 与系统通知已在后续按用户要求移除
 - **不在范围**：Dark/Light 切换、跟随系统、主题持久化（M4）
 
 ## 1. 设计令牌
@@ -53,8 +53,8 @@
 - [x] 捕获预览：浅色卡片与状态栏、深色 letterbox、ROI 边框/角点/标签/扫描线/提示、错误态与重试入口。
 - [x] 接下来与提醒事件：首条强调、禁用事件（虚线边框 + “已暂停”文字 + 开关位置/`aria-checked`）、空状态、底部说明。
 - [x] 弹窗：提醒设置、自定义事件、删除确认、校准时钟；背景遮罩、字段、分段选择、图标/颜色选择、错误提示。
-- [x] Toast：普通/紧急状态、事件强调色、关闭按钮、进度条；多事件同秒仍逐条显示提示卡。
-- [x] Banner：通知未开启、通知被拒绝、PiP 错误、捕获错误；有文字与图标，不只靠颜色。
+- [x] Toast：已移除，不再适用。
+- [x] Banner：PiP 错误、捕获错误；有文字与图标，不只靠颜色。
 - [x] PiP：独立文档中 `color-scheme: light`、纸感背景、时钟/下一提醒/列表/触发横幅、`prefers-reduced-motion`。
 - [x] 焦点：`:focus-visible` 使用 3px 深蓝焦点环；输入框、按钮、开关、分段按钮均可键盘聚焦。
 - [x] 状态不只靠颜色：状态文字、开关滑块位置与 `aria-checked`、暂停文字、错误文案和图标同时存在。
@@ -66,7 +66,7 @@
   - `documentElement.scrollWidth <= innerWidth + 1`；
   - 关键标题、按钮、标签、提示与列表文案无横向裁剪；
   - 页面主要面板背景为浅色，捕获视频 letterbox 除外。
-- 截图见 [`docs/screenshots/landing.png`](screenshots/landing.png)、[`dashboard.png`](screenshots/dashboard.png)、[`alerts.png`](screenshots/alerts.png)、[`settings.png`](screenshots/settings.png)、[`custom-event.png`](screenshots/custom-event.png)、[`pip.png`](screenshots/pip.png)。
+- 截图见 [`docs/screenshots/landing.png`](screenshots/landing.png)、[`dashboard.png`](screenshots/dashboard.png)、[`settings.png`](screenshots/settings.png)、[`custom-event.png`](screenshots/custom-event.png)、[`pip.png`](screenshots/pip.png)。
 - 人工视觉复核以 1440×900 Chromium/Edge 截图与 390/768 全页 E2E 截图为依据；未做像素级视觉回归（不在 M1.5 范围）。
 
 ## 5. 自动化证据
@@ -74,7 +74,7 @@
 - `src/lib/theme.test.ts`：token 同步、WCAG AA 对比度、焦点环、8 个事件强调色、颜色字面量集中约束。
 - `src/components/Theme.test.tsx`：品牌 SVG 使用语义 token；首页 mock 事件色与 AA 强调色一致。
 - `src/hooks/useMiniPlayer.test.ts`：PiP 注入样式为浅色、无旧深色字面量、包含 reduced-motion 规则。
-- `scripts/e2e.mjs`：浅色面板审计、焦点环、reduced-motion、设置/自定义事件弹窗、Toast、PiP 对比度与 390–1440 响应式检查。
+- `scripts/e2e.mjs`：浅色面板审计、焦点环、reduced-motion、设置/自定义事件弹窗、PiP 对比度与 390–1440 响应式检查。
 
 ## 6. 结论与例外
 

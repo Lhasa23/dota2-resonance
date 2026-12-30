@@ -32,7 +32,7 @@ describe('loadState', () => {
     expect(state.settings).toEqual(DEFAULT_ALERT_SETTINGS);
   });
 
-  it('restores disabled built-ins, custom rules and valid settings', () => {
+  it('restores disabled built-ins, custom rules and valid settings while ignoring legacy notifications', () => {
     window.localStorage.setItem(
       KEY,
       JSON.stringify({
@@ -53,9 +53,9 @@ describe('loadState', () => {
     expect(state.settings).toEqual({
       sound: false,
       voice: false,
-      notifications: false,
       alertAtEvent: true,
     });
+    expect(state.settings).not.toHaveProperty('notifications');
   });
 
   it('falls back field-by-field for malformed settings and ignores unknown ids', () => {
@@ -139,6 +139,7 @@ describe('saveState', () => {
     expect(raw.disabledBuiltinIds).toEqual(['builtin-stack', 'builtin-lotus']);
     expect(raw.customRules).toHaveLength(1);
     expect(raw.customRules[0].enabled).toBe(false);
+    expect(raw.settings).not.toHaveProperty('notifications');
 
     const restored = loadState();
     expect(restored.rules.find((rule) => rule.id === 'builtin-stack')?.enabled).toBe(false);

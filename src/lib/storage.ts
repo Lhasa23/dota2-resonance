@@ -62,10 +62,6 @@ export function loadState(): RestoredState {
     const restoredSettings: AlertSettings = {
       sound: typeof settings.sound === 'boolean' ? settings.sound : DEFAULT_ALERT_SETTINGS.sound,
       voice: typeof settings.voice === 'boolean' ? settings.voice : DEFAULT_ALERT_SETTINGS.voice,
-      notifications:
-        typeof settings.notifications === 'boolean'
-          ? settings.notifications
-          : DEFAULT_ALERT_SETTINGS.notifications,
       alertAtEvent:
         typeof settings.alertAtEvent === 'boolean'
           ? settings.alertAtEvent

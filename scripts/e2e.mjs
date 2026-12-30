@@ -91,8 +91,29 @@ async function newContext(viewport) {
     locale: 'zh-CN',
   });
   await context.addInitScript(() => {
-    window.__toastLog = [];
+    window.__alertLog = [];
     window.__externalRequests = [];
+    window.addEventListener('resonance:diagnostic', (event) => {
+      const detail = event.detail;
+      if (detail?.type !== 'alerts') return;
+      const clock =
+        document.querySelector('[data-testid="game-clock"]')?.textContent?.trim() ?? null;
+      for (const alert of detail.alerts ?? []) {
+        const meta = alert.lead === 0 ? '事件时刻' : `提前 ${alert.lead} 秒提醒`;
+        const headline =
+          alert.lead === 0 ? `现在 · ${alert.title}` : `${alert.remaining} 秒后 · ${alert.title}`;
+        window.__alertLog.push({
+          ...alert,
+          clock,
+          gameClock: detail.gameClock,
+          hidden: detail.hidden,
+          pipOpen: detail.pipOpen,
+          meta,
+          headline,
+          text: `${meta} ${headline}`,
+        });
+      }
+    });
     const originalFetch = window.fetch.bind(window);
     window.fetch = (...args) => {
       const raw = args[0];
@@ -107,27 +128,6 @@ async function newContext(viewport) {
       }
       return originalFetch(...args);
     };
-    const installObserver = () => {
-      const seen = new WeakSet();
-      const scan = () => {
-        document.querySelectorAll('.toast').forEach((element) => {
-          if (seen.has(element)) return;
-          seen.add(element);
-          window.__toastLog.push({
-            text: element.textContent.replace(/\s+/g, ' ').trim(),
-            clock:
-              document.querySelector('[data-testid="game-clock"]')?.textContent?.trim() ?? null,
-          });
-        });
-      };
-      new MutationObserver(scan).observe(document.documentElement, {
-        childList: true,
-        subtree: true,
-      });
-      scan();
-    };
-    if (document.documentElement) installObserver();
-    else document.addEventListener('DOMContentLoaded', installObserver, { once: true });
   });
   return context;
 }
@@ -199,11 +199,11 @@ async function getClock(page) {
   return clockSeconds(await page.locator('[data-testid="game-clock"]').innerText());
 }
 
-async function toastHistory(page) {
-  return page.evaluate(() => window.__toastLog);
+async function alertHistory(page) {
+  return page.evaluate(() => window.__alertLog);
 }
 
-function toastTexts(entries) {
+function alertTexts(entries) {
   return entries.map((entry) => entry.text);
 }
 
@@ -392,9 +392,6 @@ async function assertNoClippedText(page, label) {
       '.topbar-clock',
       '.topbar-rule',
       '.live-chip',
-      '.toast-meta',
-      '.toast-copy strong',
-      '.toast-copy p',
       '.modal-header h2',
       '.modal-eyebrow',
       '.field-label',
@@ -470,7 +467,7 @@ try {
   });
 
   await runScenario({
-    name: 'light theme: focus ring, reduced motion, modals and toasts stay light and readable',
+    name: 'light theme: focus ring, reduced motion, settings and custom modals stay light and readable',
     async run(page) {
       await page.goto(baseUrl, { waitUntil: 'networkidle' });
       await page.evaluate(() => document.fonts.ready);
@@ -524,13 +521,10 @@ try {
       await page.getByRole('button', { name: '校准时钟' }).click();
       await page.getByLabel('当前游戏时间').fill('06:00');
       await page.getByRole('button', { name: '同步时钟' }).click();
-      await page.waitForFunction(() => window.__toastLog.length >= 3, undefined, {
+      await page.waitForFunction(() => window.__alertLog.length >= 3, undefined, {
         timeout: 15000,
       });
-      await assertLightChrome(page, 'toasts');
-      await assertNoClippedText(page, 'manual dashboard with toasts 1440');
-      await page.waitForTimeout(500);
-      await page.screenshot({ path: path.join(outDir, '11-toast-light.png') });
+      await assertNoClippedText(page, 'manual dashboard after event-time alerts 1440');
 
       await page.getByRole('button', { name: '自定义事件' }).click();
       const custom = page.getByRole('dialog', { name: '添加自定义事件' });
@@ -727,11 +721,11 @@ try {
       }
 
       // 05:25 pull(20s), 05:35 pull(10s), 05:40 power/lotus/stack (20s each).
-      await page.waitForFunction(() => window.__toastLog.length >= 5, undefined, {
+      await page.waitForFunction(() => window.__alertLog.length >= 5, undefined, {
         timeout: 40000,
       });
-      const firstEntries = await toastHistory(page);
-      const firstBatch = toastTexts(firstEntries);
+      const firstEntries = await alertHistory(page);
+      const firstBatch = alertTexts(firstEntries);
       assert.ok(
         firstBatch.some((text) => text.includes('提前 20 秒提醒') && text.includes('拉野控兵线')),
         'missing 05:25 pull 20s cue',
@@ -773,11 +767,11 @@ try {
       await page.screenshot({ path: path.join(outDir, '03-multi-alert.png') });
 
       // 05:50 power/lotus/stack (10s each). Pull's next 20s cue is at 05:55.
-      await page.waitForFunction(() => window.__toastLog.length >= 8, undefined, {
+      await page.waitForFunction(() => window.__alertLog.length >= 8, undefined, {
         timeout: 40000,
       });
-      const historyEntries = await toastHistory(page);
-      const history = toastTexts(historyEntries);
+      const historyEntries = await alertHistory(page);
+      const history = alertTexts(historyEntries);
       const tenBatch = history
         .slice(0, 8)
         .filter(
@@ -830,7 +824,7 @@ try {
         await page.locator('[data-testid="ocr-volatile"]').innerText(),
         /倒计时 00:\d{2}/,
       );
-      assert.equal(await page.evaluate(() => window.__toastLog.length), 0);
+      assert.equal(await page.evaluate(() => window.__alertLog.length), 0);
       assert.equal(await page.locator('.upcoming-row').count(), 0);
       assert.match(
         await page.locator('[data-testid="upcoming-list"]').innerText(),
@@ -848,10 +842,10 @@ try {
         undefined,
         { timeout: 30000 },
       );
-      await page.waitForFunction(() => window.__toastLog.length >= 1, undefined, {
+      await page.waitForFunction(() => window.__alertLog.length >= 1, undefined, {
         timeout: 15000,
       });
-      const entries = await toastHistory(page);
+      const entries = await alertHistory(page);
       assert.ok(
         entries[0].text.includes('提前 10 秒提醒') &&
           entries[0].text.includes('10 秒后 · 拉野控兵线'),
@@ -893,14 +887,14 @@ try {
       await page.getByLabel('当前游戏时间').fill('06:00');
       await page.getByRole('button', { name: '同步时钟' }).click();
       await waitForClock(page, { source: '^06:0[0-5]$' }, 10000, 'manual clock after sync');
-      await page.waitForFunction(() => window.__toastLog.length >= 3, undefined, {
+      await page.waitForFunction(() => window.__alertLog.length >= 3, undefined, {
         timeout: 15000,
       });
-      const history = toastTexts(await toastHistory(page));
+      const history = alertTexts(await alertHistory(page));
       for (const title of TRIO) {
         assert.ok(
           history.some((text) => text.includes('事件时刻') && text.includes(`现在 · ${title}`)),
-          `missing event-time toast for ${title}`,
+          `missing event-time alert for ${title}`,
         );
       }
       await page.waitForTimeout(350);
@@ -1036,7 +1030,7 @@ try {
       assert.equal(await page.locator('[data-testid="game-clock"]').innerText(), '--:--');
       await page.waitForTimeout(1200);
       assert.equal(await page.locator('[data-testid="game-clock"]').innerText(), '--:--');
-      assert.equal(await page.evaluate(() => window.__toastLog.length), 0);
+      assert.equal(await page.evaluate(() => window.__alertLog.length), 0);
       await page.screenshot({ path: path.join(outDir, '06-ocr-unreadable.png') });
 
       await page.getByRole('button', { name: '重置区域' }).click();

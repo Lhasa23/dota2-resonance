@@ -61,9 +61,6 @@
   --shadow-modal:
     0 36px 90px rgba(48, 34, 18, 0.24), 0 4px 14px rgba(48, 34, 18, 0.1),
     inset 0 1px 0 rgba(255, 255, 255, 0.8);
-  --shadow-toast:
-    0 22px 56px rgba(58, 40, 19, 0.2), 0 3px 10px rgba(58, 40, 19, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.72);
   --shadow-primary:
     0 8px 20px rgba(123, 69, 18, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.28);
   --shadow-primary-hover:
@@ -2891,131 +2888,6 @@ a {
 }
 
 /* ==========================================================================
-   Toasts
-   ========================================================================== */
-.toast-stack {
-  position: fixed;
-  right: 24px;
-  bottom: 22px;
-  z-index: 90;
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-  width: min(384px, calc(100vw - 28px));
-  pointer-events: none;
-}
-
-.toast {
-  position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: 11px;
-  padding: 13px 13px 15px 14px;
-  overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--color-line));
-  border-radius: 17px;
-  background:
-    radial-gradient(
-      240px 150px at 0% 0%,
-      color-mix(in srgb, var(--accent) 10%, transparent),
-      transparent 72%
-    ),
-    linear-gradient(155deg, var(--color-surface-raised), var(--color-surface) 72%);
-  box-shadow: var(--shadow-toast);
-  pointer-events: auto;
-  animation: toastIn 0.4s var(--ease-out) both;
-  backdrop-filter: blur(16px);
-}
-
-.toast-urgent {
-  border-color: var(--accent);
-  box-shadow:
-    0 24px 60px color-mix(in srgb, var(--color-text-strong) 20%, transparent),
-    0 0 0 1px color-mix(in srgb, var(--accent) 24%, transparent);
-}
-
-.toast-icon {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 42px;
-  height: 42px;
-  border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--color-line));
-  border-radius: 13px;
-  background: color-mix(in srgb, var(--accent) 9%, var(--color-surface));
-  color: var(--accent);
-}
-
-.toast-copy {
-  flex: 1;
-  min-width: 0;
-}
-
-.toast-meta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--accent);
-  font-family: var(--font-num);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.toast-copy strong {
-  display: block;
-  margin-top: 4px;
-  color: var(--color-text-strong);
-  font-size: 15.5px;
-  font-weight: 800;
-  letter-spacing: 0.01em;
-  line-height: 1.35;
-}
-
-.toast-copy p {
-  margin: 5px 0 0;
-  color: var(--color-muted);
-  font-size: 11.5px;
-  line-height: 1.62;
-}
-
-.toast-close {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 27px;
-  height: 27px;
-  margin: -3px -3px 0 0;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--color-muted);
-}
-
-.toast-close:hover {
-  border-color: var(--color-line);
-  background: var(--color-surface-raised);
-  color: var(--color-text-strong);
-}
-
-.toast-progress {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 3px;
-  background: linear-gradient(
-    90deg,
-    var(--accent),
-    color-mix(in srgb, var(--accent) 38%, transparent)
-  );
-  transform-origin: left center;
-  animation: toastProgress linear forwards;
-}
-
-/* ==========================================================================
    Modal dialogs and forms
    ========================================================================== */
 .modal-backdrop {
@@ -3567,15 +3439,6 @@ a {
   line-height: 1.6;
 }
 
-.setting-note-warning {
-  color: var(--color-warning);
-  font-weight: 600;
-}
-
-.setting-row.is-disabled .setting-icon {
-  opacity: 0.6;
-}
-
 .settings-about {
   background: var(--color-surface);
 }
@@ -3668,26 +3531,6 @@ a {
   100% {
     top: 88%;
     opacity: 0.25;
-  }
-}
-
-@keyframes toastIn {
-  from {
-    opacity: 0;
-    transform: translateY(16px) scale(0.97);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes toastProgress {
-  from {
-    transform: scaleX(1);
-  }
-  to {
-    transform: scaleX(0);
   }
 }
 
@@ -4058,13 +3901,6 @@ a {
   .events-tools {
     flex-wrap: wrap;
     gap: 6px 10px;
-  }
-
-  .toast-stack {
-    right: 12px;
-    bottom: 12px;
-    left: 12px;
-    width: auto;
   }
 
   .modal-backdrop {

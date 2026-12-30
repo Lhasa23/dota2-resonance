@@ -39,7 +39,6 @@ describe('alert diagnostics', () => {
     expect(alertEvent.channels).toMatchObject({
       sound: true,
       voice: true,
-      notifications: true,
       alertAtEvent: false,
     });
     expect(alertEvent.alerts).toEqual(

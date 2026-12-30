@@ -4,7 +4,6 @@ import { Dashboard, type MiniStatus } from './components/Dashboard';
 import { Landing } from './components/Landing';
 import { RuleDialog } from './components/RuleDialog';
 import { SettingsDialog } from './components/SettingsDialog';
-import { type ToastItem, ToastStack } from './components/ToastStack';
 import { DEFAULT_ALERT_SETTINGS, LEAD_TIMES } from './data/rules';
 import { useMiniPlayer } from './hooks/useMiniPlayer';
 import { playAlertChime, speakAlert, stopSpeech, unlockAudio } from './lib/audio';
@@ -16,13 +15,7 @@ import { loadState, saveState } from './lib/storage';
 import { formatGameClock, parseClockText } from './lib/time';
 import type { AlertSettings, SessionMode, TimerRule } from './types';
 
-type PermissionState = NotificationPermission | 'unsupported';
 type RuleDialogState = { mode: 'add' } | { mode: 'edit'; rule: TimerRule } | null;
-
-function getPermission(): PermissionState {
-  if (typeof Notification === 'undefined') return 'unsupported';
-  return Notification.permission;
-}
 
 function getDemoStartSeconds(): number {
   if (typeof window === 'undefined') return DEMO_START_SECONDS;
@@ -50,13 +43,11 @@ export default function App() {
   const [sessionId, setSessionId] = useState(0);
   const [captureStream, setCaptureStream] = useState<MediaStream | null>(null);
   const [clockSeconds, setClockSeconds] = useState<number | null>(null);
-  const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [ruleDialog, setRuleDialog] = useState<RuleDialogState>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<TimerRule | null>(null);
   const [landingNotice, setLandingNotice] = useState<string | null>(null);
   const [captureBusy, setCaptureBusy] = useState(false);
-  const [permission, setPermission] = useState<PermissionState>(getPermission);
   const [demoStartSeconds] = useState(getDemoStartSeconds);
   const [demoPregameSeconds] = useState(getDemoPregameSeconds);
   const firedKeys = useRef<Set<string>>(new Set());
@@ -64,16 +55,6 @@ export default function App() {
   useEffect(() => {
     saveState(rules, settings);
   }, [rules, settings]);
-
-  useEffect(() => {
-    const refresh = () => setPermission(getPermission());
-    window.addEventListener('focus', refresh);
-    document.addEventListener('visibilitychange', refresh);
-    return () => {
-      window.removeEventListener('focus', refresh);
-      document.removeEventListener('visibilitychange', refresh);
-    };
-  }, []);
 
   const mini = useMiniPlayer({ clockSeconds, rules, settings });
   const {
@@ -86,16 +67,11 @@ export default function App() {
     error: miniError,
   } = mini;
 
-  const dismissToast = useCallback((key: string) => {
-    setToasts((previous) => previous.filter((toast) => toast.key !== key));
-  }, []);
-
   const beginSession = useCallback(
     (mode: SessionMode, stream: MediaStream | null = null) => {
       firedKeys.current = new Set();
       setCaptureStream(stream);
       setClockSeconds(null);
-      setToasts([]);
       setLandingNotice(null);
       stopSpeech();
       closeMini();
@@ -110,7 +86,6 @@ export default function App() {
       firedKeys.current = new Set();
       stopSpeech();
       closeMini();
-      setToasts([]);
       setClockSeconds(null);
       setCaptureStream(null);
       setSessionId((value) => value + 1);
@@ -131,10 +106,9 @@ export default function App() {
   );
 
   const handleGameStart = useCallback(() => {
-    // A stabilised post-horn clock means a fresh match. Drop any keys/toasts
+    // A stabilised post-horn clock means a fresh match. Drop any keys
     // from the previous match so early 00:xx reminders are never suppressed.
     firedKeys.current = new Set();
-    setToasts([]);
     stopSpeech();
   }, []);
 
@@ -219,55 +193,11 @@ export default function App() {
     setDeleteTarget(null);
   }, [deleteTarget]);
 
-  const requestNotificationPermission = useCallback(async (): Promise<PermissionState> => {
-    if (typeof Notification === 'undefined') {
-      setPermission('unsupported');
-      return 'unsupported';
-    }
-    if (Notification.permission === 'default') {
-      try {
-        const result = await Notification.requestPermission();
-        setPermission(result);
-        return result;
-      } catch {
-        const current = getPermission();
-        setPermission(current);
-        return current;
-      }
-    }
-    const current = Notification.permission;
-    setPermission(current);
-    return current;
+  const handleSettingsChange = useCallback((patch: Partial<AlertSettings>) => {
+    setSettings((previous) => ({ ...previous, ...patch }));
   }, []);
 
-  const handleSettingsChange = useCallback(
-    async (patch: Partial<AlertSettings>) => {
-      if (patch.notifications === true) {
-        const result = await requestNotificationPermission();
-        if (result !== 'granted') {
-          setSettings((previous) => ({ ...previous, notifications: false }));
-          return;
-        }
-      }
-      setSettings((previous) => ({ ...previous, ...patch }));
-    },
-    [requestNotificationPermission],
-  );
-
-  const handleRequestNotifications = useCallback(() => {
-    void requestNotificationPermission().then((result) => {
-      if (result === 'granted') {
-        setSettings((previous) => ({ ...previous, notifications: true }));
-      } else if (result !== 'unsupported') {
-        setSettings((previous) => ({ ...previous, notifications: false }));
-      }
-    });
-  }, [requestNotificationPermission]);
-
   const handleResetSettings = useCallback(() => {
-    setPermission(getPermission());
-    // Reset means the documented defaults, independent of current browser
-    // permission. Delivery still checks Notification.permission at send time.
     setSettings({ ...DEFAULT_ALERT_SETTINGS });
   }, []);
 
@@ -287,7 +217,6 @@ export default function App() {
       gameClock: clockSeconds,
       hidden: document.hidden,
       pipOpen: miniOpen,
-      permission: typeof Notification === 'undefined' ? 'unsupported' : Notification.permission,
       channels: { ...settings },
       alerts: fresh.map((alert) => ({
         key: alert.key,
@@ -299,16 +228,6 @@ export default function App() {
       })),
     });
 
-    setToasts((previous) =>
-      [
-        ...previous,
-        ...fresh.map((alert) => ({
-          ...alert,
-          durationMs: alert.lead === 0 ? 12000 : 10000,
-        })),
-      ].slice(-4),
-    );
-
     const smallestLead = Math.min(...fresh.map((alert) => alert.lead));
     if (settings.sound) playAlertChime(smallestLead);
     if (settings.voice) {
@@ -316,52 +235,17 @@ export default function App() {
       if (speechText) speakAlert(speechText);
     }
 
-    if (
-      settings.notifications &&
-      typeof Notification !== 'undefined' &&
-      Notification.permission === 'granted' &&
-      (!document.hasFocus() || document.hidden)
-    ) {
-      try {
-        const minRemaining = Math.min(...fresh.map((alert) => alert.remaining));
-        const leadLabel = smallestLead === 0 ? '现在' : `${Math.max(0, minRemaining)} 秒后`;
-        const title =
-          fresh.length === 1
-            ? `⏰ ${leadLabel} · ${fresh[0].title}`
-            : `⏰ ${leadLabel} · ${fresh.map((alert) => alert.title).join(' / ')}`;
-        const body = fresh.map((alert) => `${alert.title}：${alert.hint}`).join('\n');
-        const notification = new Notification(title, {
-          body,
-          icon: '/favicon.svg',
-          badge: '/favicon.svg',
-          tag: `resonance-${clockSeconds}`,
-          silent: true,
-        });
-        notification.onclick = () => {
-          window.focus();
-          notification.close();
-        };
-        window.setTimeout(() => notification.close(), 12000);
-      } catch {
-        // Notification construction can fail on insecure origins; other channels still fire.
-      }
-    }
-
     if (miniOpen) flashMini(fresh);
   }, [clockSeconds, rules, settings, sessionMode, flashMini, miniOpen]);
 
   useEffect(() => {
     const base = '遗迹回响 · Dota 2 节奏提醒';
-    if (toasts.length > 0) {
-      const first = toasts[0];
-      const label = first.lead === 0 ? '现在' : `${first.remaining} 秒后`;
-      document.title = `⏰ ${label} · ${first.title} · 遗迹回响`;
-    } else if (sessionMode !== null) {
+    if (sessionMode !== null) {
       document.title = `${clockSeconds !== null ? formatGameClock(clockSeconds) : '等待时钟'} · 对局中 · 遗迹回响`;
     } else {
       document.title = base;
     }
-  }, [toasts, sessionMode, clockSeconds]);
+  }, [sessionMode, clockSeconds]);
 
   const miniStatus: MiniStatus = {
     supported: miniSupported,
@@ -397,14 +281,10 @@ export default function App() {
           onDeleteRule={setDeleteTarget}
           onOpenSettings={() => setSettingsOpen(true)}
           onExit={handleExit}
-          notificationPermission={permission}
-          onRequestNotifications={handleRequestNotifications}
           mini={miniStatus}
           onDismissPipError={dismissMiniError}
         />
       )}
-
-      <ToastStack toasts={toasts} onDismiss={dismissToast} />
 
       <RuleDialog
         open={ruleDialog !== null}
@@ -416,10 +296,7 @@ export default function App() {
       <SettingsDialog
         open={settingsOpen}
         settings={settings}
-        permission={permission}
-        onChange={(patch) => {
-          void handleSettingsChange(patch);
-        }}
+        onChange={handleSettingsChange}
         onReset={handleResetSettings}
         onClose={() => setSettingsOpen(false)}
       />
