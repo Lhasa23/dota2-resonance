@@ -118,8 +118,8 @@ npm run typecheck  # tsc --noEmit
 npm run build      # 生成 dist/
 npm run preview    # 使用 Vite 预览 dist，http://127.0.0.1:4173
 npm run serve      # 使用项目自带的零依赖 Node 静态服务，http://127.0.0.1:4173
-npm test           # 100 个单元/组件/Hook 测试
-npm run test:coverage  # 覆盖率门禁：语句/函数/行 ≥85%，分支 ≥78%
+npm test           # 112 个单元/组件/Hook 测试
+npm run test:coverage  # 覆盖率门禁：语句 ≥90%、分支 ≥85%、函数 ≥90%、行 ≥90%
 ```
 
 浏览器端 E2E 测试会自动启动本地服务（默认 `http://127.0.0.1:4181`，可用 `E2E_PORT` 覆盖），无需手动先启动服务：
@@ -139,7 +139,7 @@ E2E 使用已安装的 Chrome/Edge（可用 `CHROME_PATH` 覆盖路径），无�
 6. OCR 区域校准：框选不可读区域时立即清空时钟并保持为空，重置区域后重新确认并恢复识别；
 7. 390 / 768 / 1280 宽度下首页与仪表盘无横向溢出。
 
-GitHub Actions 工作流 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) 在 Ubuntu 上执行 lint、类型检查、测试覆盖率与构建，在 Windows 上执行浏览器 E2E；E2E 失败时上传截图与 trace 产物。
+当前覆盖率：语句 95.14%、分支 89.2%、函数 100%、行 97.89%。GitHub Actions 工作流 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) 在 Ubuntu 上执行 lint、类型检查、测试覆盖率与构建，在 Windows 上执行浏览器 E2E；E2E 失败时上传截图与 trace 产物。
 
 构建产物约 23 MB（主要是随应用分发的 OCR WASM 与模型），运行时不需要 `node_modules`。
 
