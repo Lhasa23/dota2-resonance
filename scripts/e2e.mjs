@@ -509,6 +509,7 @@ try {
       await settings.waitFor();
       await assertLightChrome(page, 'settings modal');
       await assertNoClippedText(page, 'settings modal 1440');
+      await page.waitForTimeout(450);
       await page.screenshot({ path: path.join(outDir, '10-settings-light.png') });
 
       await page.locator('.switch[aria-label^="事件时刻再提醒一次"]').click();
@@ -523,7 +524,7 @@ try {
       });
       await assertLightChrome(page, 'toasts');
       await assertNoClippedText(page, 'manual dashboard with toasts 1440');
-      await page.waitForTimeout(250);
+      await page.waitForTimeout(500);
       await page.screenshot({ path: path.join(outDir, '11-toast-light.png') });
 
       await page.getByRole('button', { name: '自定义事件' }).click();
@@ -531,6 +532,7 @@ try {
       await custom.waitFor();
       await assertLightChrome(page, 'custom event modal');
       await assertNoClippedText(page, 'custom event modal 1440');
+      await page.waitForTimeout(450);
       await page.screenshot({ path: path.join(outDir, '12-custom-event-light.png') });
       await page.getByRole('button', { name: '取消' }).click();
       await custom.waitFor({ state: 'detached' });

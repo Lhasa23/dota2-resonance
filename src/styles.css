@@ -3087,7 +3087,7 @@ a {
 }
 
 .modal-header {
-  padding: 26px 62px 14px 26px;
+  padding: 22px 62px 10px 26px;
 }
 
 .modal-eyebrow {
@@ -3109,7 +3109,7 @@ a {
 }
 
 .modal-content {
-  padding: 4px 26px 22px;
+  padding: 2px 26px 16px;
 }
 
 .modal-footer {
@@ -3117,7 +3117,7 @@ a {
   align-items: center;
   justify-content: flex-end;
   gap: 9px;
-  padding: 14px 26px 20px;
+  padding: 10px 26px 16px;
   border-top: 1px solid var(--color-line);
   background: color-mix(in srgb, var(--color-surface-soft) 65%, transparent);
 }
@@ -3407,11 +3407,11 @@ a {
 .settings-stack {
   display: flex;
   flex-direction: column;
-  gap: 15px;
+  gap: 12px;
 }
 
 .settings-section {
-  padding: 14px 15px 14px;
+  padding: 12px 14px;
   border: 1px solid var(--color-line);
   border-radius: 15px;
   background: var(--color-surface-soft);
@@ -3422,7 +3422,7 @@ a {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .settings-section-head h3 {
@@ -3444,8 +3444,8 @@ a {
 }
 
 .lead-summary {
-  margin-bottom: 10px;
-  padding: 11px 12px;
+  margin-bottom: 8px;
+  padding: 9px 11px;
   border: 1px solid color-mix(in srgb, var(--color-accent) 24%, var(--color-line));
   border-radius: 11px;
   background: var(--color-accent-soft);
@@ -3517,7 +3517,7 @@ a {
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  padding: 11px 0;
+  padding: 9px 0;
   border-top: 1px solid var(--color-line);
 }
 
