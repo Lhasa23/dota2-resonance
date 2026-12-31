@@ -872,11 +872,12 @@ try {
     name: 'I-01 pregame: countdown is silent, horn starts the clock and the first pull cue fires at 01:00',
     async run(page) {
       // Long enough that even a slow runner can load Tesseract, observe the
-      // countdown state and finish its assertions before the horn. The
-      // post-horn clock starts at 00:30 so the first pull cue (01:00 for the
-      // 01:15 target) is reachable without making the suite wait a full extra
-      // minute; the old 00:05 pull cue no longer exists.
-      await page.goto(`${baseUrl}/?demo=00:30&pregame=25`, { waitUntil: 'networkidle' });
+      // countdown state and finish its assertions before the horn. Keep the
+      // post-horn clock at 00:00 so the tracker sees the real near-zero horn
+      // transition; jumping it to 00:30 would take the defensive pregame
+      // recovery path and need extra samples. The first pull cue is now 01:00
+      // (for the 01:15 target), leaving a full minute of OCR margin.
+      await page.goto(`${baseUrl}/?demo=00:00&pregame=25`, { waitUntil: 'networkidle' });
       await page.getByRole('button', { name: /合成演示/ }).click();
       await page.waitForSelector('.dashboard-shell');
       await page.waitForFunction(
@@ -917,7 +918,7 @@ try {
         await page.locator('[data-testid="game-clock"]').innerText(),
       );
       await page.waitForFunction(() => window.__alertLog.length >= 1, undefined, {
-        timeout: 40000,
+        timeout: 90000,
       });
       const entries = await alertHistory(page);
       assert.ok(
