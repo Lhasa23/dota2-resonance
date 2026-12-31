@@ -131,7 +131,7 @@ npm run typecheck  # tsc --noEmit
 npm run build      # 生成 dist/
 npm run preview    # 使用 Vite 预览 dist，http://127.0.0.1:4173
 npm run serve      # 使用项目自带的零依赖 Node 静态服务，http://127.0.0.1:4173
-npm test           # 187 个单元/组件/Hook 测试（21 个测试文件）
+npm test           # 188 个单元/组件/Hook 测试（21 个测试文件）
 npm run test:coverage  # 覆盖率门禁：语句 ≥90%、分支 ≥85%、函数 ≥90%、行 ≥90%
 ```
 
@@ -164,7 +164,7 @@ npm run serve        # 另一个终端保持运行
 node scripts/screenshots.mjs
 ```
 
-当前覆盖率：语句 96.46%、分支 92.46%、函数 100%、行 98.24%（7 个统计模块的单文件分支覆盖率均在 87.87% 以上）。统计范围是 5 个核心 `lib` 模块（`schedule`、`clockTracker`、`time`、`storage`、`customRules`）和 2 个 Hook（`useOcrClock`、`useMiniPlayer`），**不是整个仓库的行覆盖率**；App 提醒分发、OCR 预处理、音频与演示画面目前由其他测试或 E2E 覆盖。主题 token 与对比度由 [`src/lib/theme.test.ts`](src/lib/theme.test.ts)、[`src/components/Theme.test.tsx`](src/components/Theme.test.tsx) 和 PiP Hook 测试约束，视觉走查清单见 [`docs/visual-checklist.md`](docs/visual-checklist.md)。GitHub Actions 工作流 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) 在 Ubuntu 上执行 lint、类型检查、测试覆盖率与构建，在 Windows 上执行浏览器 E2E；E2E 失败时上传截图与 trace 产物。
+当前覆盖率：语句 96.48%、分支 92.49%、函数 100%、行 98.25%（7 个统计模块的单文件分支覆盖率均在 88.11% 以上）。统计范围是 5 个核心 `lib` 模块（`schedule`、`clockTracker`、`time`、`storage`、`customRules`）和 2 个 Hook（`useOcrClock`、`useMiniPlayer`），**不是整个仓库的行覆盖率**；App 提醒分发、OCR 预处理、音频与演示画面目前由其他测试或 E2E 覆盖。主题 token 与对比度由 [`src/lib/theme.test.ts`](src/lib/theme.test.ts)、[`src/components/Theme.test.tsx`](src/components/Theme.test.tsx) 和 PiP Hook 测试约束，视觉走查清单见 [`docs/visual-checklist.md`](docs/visual-checklist.md)。GitHub Actions 工作流 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) 在 Ubuntu 上执行 lint、类型检查、测试覆盖率与构建，在 Windows 上执行浏览器 E2E；E2E 失败时上传截图与 trace 产物。
 
 构建产物约 23 MB（主要是随应用分发的 OCR WASM 与模型），运行时不需要 `node_modules`。
 
@@ -184,6 +184,7 @@ M2 的实机验证**尚未完成**。已准备好的资产：
 
 - 默认识别区域是画面顶部中央 `x=45.5%–54.5%, y=0%–5%`。真实 Dota HUD 的该区域除了时钟，仍可能有双方分数、昼夜图标、面板雕饰等；因此使用 Tesseract 的 **稀疏文本模式（PSM 11）**，而不是单行模式。
 - 捕获流只请求 2–5fps 的帧率上限；OCR 串行执行，锁定后每轮完成等待 800ms 再开始下一轮（约 1 次/秒），不会堆积并发任务或与游戏争抢高帧率捕获。首次确认/重同步后的“正在确认时钟…”阶段会以 350ms 间隔快速采样，锁定后自动降回 800ms。
+- 确认阶段遇到单轮 OCR 无读数或低置信度时会继续按 350ms 快速重试，不会因为一次空轮就掉回 800ms；锁定、进入赛前倒计时、时钟画面暂停或重新同步后清除该快速状态。
 - 每轮读数优先使用浏览器提供的最新呈现帧时间戳校验和锚定：屏幕捕获流优先 `requestVideoFrameCallback` 的 `captureTime`，没有时回退 `presentationTime`，再没有才回退 OCR 开始时间；识别完成时按帧时间戳到完成时刻的流逝时间补偿后再发布。锁定后的整秒显示以“帧时间 − 500ms”为相位中心，避免把未知的整秒起点固定当成帧时间，从而去掉已知的采集帧等待与半秒相位偏差；这不是固定提前 2–3 秒，实际剩余误差仍取决于浏览器捕获和游戏渲染延迟。锚点仍使用识别开始前的画面时间，因此慢 OCR 不会被误判成时钟跳变（`jump`）。
 - 首次锁定（或重新同步后的首次锁定）会先发布**读数本身**，并给这次发布约 1 秒的渲染缓冲，随后由插值时钟追到当前时间；否则一轮慢 OCR 可能把第一次发布值从 `00:07` 直接跳到 `00:09`，正好越过 `00:05` 这个 4 秒提醒窗口（即使 `onReading` 收到了 00:07，React 也来不及渲染并执行提醒 effect）。
 - 时钟不会只在 OCR 通过时“跳一下”：每次确认读数后，界面和提醒使用每 100ms 检查一次、按真实经过时间逐秒推进的本地插值时钟；即使某轮 OCR 慢了几秒，也不会直接跳过 4 秒的提醒窗口。若持续读不到时钟，插值最多延续到最后一次确认读数后的 **4 分钟（240 秒）**，随后停住并提示；这样能覆盖真实会话里常见的 20–208 秒连续误读/低置信度空档。超过 4 分钟仍无有效读数时不要把外推当作实测时间；检测到时钟画面冻结时也会提前停止外推。
