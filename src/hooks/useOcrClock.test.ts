@@ -510,4 +510,46 @@ describe('useOcrClock', () => {
     expect(onReading.mock.calls.at(-1)?.[0] as number).toBeGreaterThan(lockedAt);
     expect(onReading.mock.calls.at(-1)?.[0]).not.toBeNull();
   });
+
+  it('uses the presented frame capture timestamp to compensate for capture latency', async () => {
+    await advance(3000);
+    let firstFrame = true;
+    const requestVideoFrameCallback = vi.fn((callback: (now: number, metadata: object) => void) => {
+      if (firstFrame) {
+        firstFrame = false;
+        callback(performance.now(), {
+          captureTime: performance.now() - 2000,
+          presentationTime: performance.now() - 1000,
+        });
+      }
+      return 1;
+    });
+    const frameVideo = {
+      readyState: 2,
+      videoWidth: 1280,
+      videoHeight: 720,
+      requestVideoFrameCallback,
+      cancelVideoFrameCallback: vi.fn(),
+    } as unknown as HTMLVideoElement;
+    const frameVideoRef = { current: frameVideo };
+    readMock.mockResolvedValueOnce(reading(600));
+    const events: DiagnosticEvent[] = [];
+    const listener = (event: Event) => {
+      events.push((event as CustomEvent<DiagnosticEvent>).detail);
+    };
+    window.addEventListener('resonance:diagnostic', listener);
+
+    renderHook(() =>
+      useOcrClock({ active: true, videoRef: frameVideoRef, roi, onReading: vi.fn() }),
+    );
+    await advance(1);
+    const pass = events.find((event) => event.type === 'ocr-pass');
+    expect(pass).toMatchObject({
+      type: 'ocr-pass',
+      found: true,
+      frameAgeMs: 2000,
+      frameSource: 'capture',
+    });
+    window.removeEventListener('resonance:diagnostic', listener);
+  });
 });
