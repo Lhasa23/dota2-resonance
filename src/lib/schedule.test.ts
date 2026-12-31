@@ -90,7 +90,7 @@ describe('dueAlerts', () => {
         .filter((a) => a.ruleId === 'builtin-power')
         .map((a) => a.lead),
     ).toEqual([10]);
-    expect(dueAlerts(rules, 360, options)).toEqual([]);
+    expect(dueAlerts(rules, 360, options).filter((a) => a.ruleId === 'builtin-power')).toEqual([]);
     expect(
       dueAlerts(rules, 360, { ...options, alertAtEvent: true })
         .filter((a) => a.ruleId === 'builtin-power')

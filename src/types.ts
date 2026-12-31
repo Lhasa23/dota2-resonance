@@ -39,6 +39,8 @@ export interface TimerRule {
   accent: AccentKey;
   icon: IconKey;
   builtin: boolean;
+  /** Optional per-rule reminder leads; overrides the global default list. */
+  leadTimes?: number[];
   /** Optional override for the single-line alert title. */
   alertTitle?: string;
 }
@@ -54,7 +56,7 @@ export interface AlertInstance {
   icon: IconKey;
   eventTime: number;
   alertTime: number;
-  /** 20, 10, or 0 for an "event happening now" alert. */
+  /** Seconds before the event, or 0 for an "event happening now" alert. */
   lead: number;
   remaining: number;
 }

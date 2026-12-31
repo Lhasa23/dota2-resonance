@@ -81,7 +81,7 @@ export function ClockCard({
                   {nextAlert.title}
                 </div>
                 <div className="next-meta">
-                  {formatGameClock(nextAlert.alertTime)} 提醒 · 事件{' '}
+                  {formatGameClock(nextAlert.alertTime)} 提醒 · 目标{' '}
                   {formatGameClock(nextAlert.eventTime)}
                 </div>
               </div>

@@ -31,8 +31,8 @@ const FEATURES = [
   },
   {
     icon: Hourglass,
-    title: '双节点提醒',
-    text: '每个事件触发前 20 秒与 10 秒各提醒一次；重叠事件合并播报，不刷屏。',
+    title: '分事件提前量',
+    text: '堆野与资源刷新前 20 秒、10 秒各提醒一次，拉线前 15 秒提醒一次；重叠事件合并播报。',
   },
   {
     icon: BellRing,
@@ -88,9 +88,9 @@ export function Landing({
               <em>都踩在节拍上。</em>
             </h1>
             <p className="hero-lead">
-              捕获你的 Dota 2
-              窗口，在浏览器本地读取游戏时钟。堆野、拉线、神符、智慧神龛与莲花池，在刷新前{' '}
-              <strong>20 秒</strong> 与 <strong>10 秒</strong> 各提醒一次。
+              捕获你的 Dota 2 窗口，在浏览器本地读取游戏时钟。堆野与资源刷新前{' '}
+              <strong>20 秒</strong>、<strong>10 秒</strong> 各提醒一次，拉线前{' '}
+              <strong>15 秒</strong> 提醒一次。
             </p>
 
             {notice && (
@@ -212,7 +212,7 @@ export function Landing({
               </div>
 
               <div className="mock-foot">
-                <span>20s / 10s 双提醒</span>
+                <span>分事件提前量</span>
                 <span>100% 本地处理</span>
                 <span>无画面上传</span>
               </div>

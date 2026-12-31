@@ -123,8 +123,9 @@ export function EventsPanel({
       <footer className="events-foot">
         <Info size={14} />
         <p>
-          所有事件共用提前量：<strong>20 秒</strong> 与 <strong>10 秒</strong>
-          。在设置里可以再开启“事件时刻”提醒。
+          默认提前 <strong>20 秒</strong> 与 <strong>10 秒</strong> 各提醒一次；内置拉野固定提前{' '}
+          <strong>15 秒</strong> 仅一次，堆野以 <strong>xx:55</strong>{' '}
+          为目标。设置里可再开启“事件时刻”提醒。
         </p>
       </footer>
     </aside>

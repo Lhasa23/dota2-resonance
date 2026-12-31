@@ -35,11 +35,11 @@ afterEach(() => {
 describe('removed visual and system notification channels', () => {
   it('does not render page Toast cards, while voice still fires', () => {
     openManualDashboard();
-    syncClock('00:05');
+    syncClock('01:00');
 
     expect(document.querySelectorAll('.toast')).toHaveLength(0);
     expect(speech).toHaveBeenCalledTimes(1);
-    expect(speech).toHaveBeenCalledWith('10秒后，拉野。');
+    expect(speech).toHaveBeenCalledWith('15秒后，拉野。');
   });
 
   it('does not construct browser Notifications even when focus is elsewhere', () => {
@@ -55,7 +55,7 @@ describe('removed visual and system notification channels', () => {
     vi.spyOn(document, 'hasFocus').mockReturnValue(false);
 
     openManualDashboard();
-    syncClock('00:05');
+    syncClock('01:00');
 
     expect(notifications).toEqual([]);
     expect(speech).toHaveBeenCalledTimes(1);

@@ -80,7 +80,7 @@ export function SettingsDialog({
             <h3>提醒节奏</h3>
             <span className="settings-rule-chip">
               <TimerReset size={13} />
-              所有事件共用
+              默认节奏
             </span>
           </div>
           <div className="lead-summary">
@@ -97,8 +97,9 @@ export function SettingsDialog({
               </span>
             </div>
             <p>
-              每个事件固定在触发前 20 秒与 10 秒各提醒一次；两个时间点只间隔 10 秒，因此 20
-              秒提醒不会拖到 10 秒提醒之后才出现。
+              默认在触发前 20 秒与 10 秒各提醒一次。内置拉野固定提前 15 秒一次；堆野以 xx:55
+              为目标，仍提前 20 秒与 10 秒。两个默认时间点间隔 10 秒，20 秒提醒不会拖到 10
+              秒提醒之后。
             </p>
           </div>
           <SettingRow
@@ -107,7 +108,7 @@ export function SettingsDialog({
             description="在神符、神龛、莲花池、堆野或拉线真正到达时间点时，再加一次“现在”提醒。"
             checked={settings.alertAtEvent}
             onChange={() => onChange({ alertAtEvent: !settings.alertAtEvent })}
-            note="默认关闭；开启后每个事件的提醒次数从 2 次变为 3 次，重叠事件仍会合并播报。"
+            note="默认关闭；开启后会在提前提醒之外再加一次“现在”：默认节奏从 2 次变 3 次，拉野从 1 次变 2 次，重叠事件仍合并播报。"
           />
         </section>
 
@@ -120,7 +121,7 @@ export function SettingsDialog({
             <SettingRow
               icon={<Volume2 size={18} />}
               title="合成提示音"
-              description="20 秒用“叮咚”双音，10 秒用“叮”单音提示；无需联网或音频文件。"
+              description="20 秒用“叮咚”双音，10 秒和 15 秒用“叮”单音提示；无需联网或音频文件。"
               checked={settings.sound}
               onChange={() => onChange({ sound: !settings.sound })}
             />

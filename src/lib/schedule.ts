@@ -49,8 +49,8 @@ export interface AlertComputationOptions {
   leadTimes?: readonly number[];
 }
 
-function effectiveLeads(options: AlertComputationOptions): number[] {
-  const leads = new Set<number>(options.leadTimes ?? LEAD_TIMES);
+function effectiveLeads(options: AlertComputationOptions, rule?: TimerRule): number[] {
+  const leads = new Set<number>(rule?.leadTimes ?? options.leadTimes ?? LEAD_TIMES);
   if (options.alertAtEvent) leads.add(0);
   return Array.from(leads)
     .filter((lead) => Number.isFinite(lead) && lead >= 0)
@@ -83,8 +83,9 @@ function makeAlert(
  * Alerts that have become due at `now`.
  *
  * A reminder is due when `now` is inside [alertTime, alertTime + tolerance).
- * This absorbs OCR cadence / single skipped seconds while ensuring the
- * 20-second and 10-second alerts never both fire for one event at once.
+ * This absorbs OCR cadence / single skipped seconds while keeping each
+ * configured lead in its own window. Built-in rules can override the default
+ * 20s/10s pair (for example, the pull rule only uses a single 15s lead).
  */
 export function dueAlerts(
   rules: TimerRule[],
@@ -93,13 +94,12 @@ export function dueAlerts(
 ): AlertInstance[] {
   if (!Number.isFinite(now) || now < 0) return [];
   const tolerance = Math.max(1, options.tolerance ?? ALERT_TOLERANCE_SECONDS);
-  const leads = effectiveLeads(options);
-  if (leads.length === 0) return [];
-
-  const maxLead = leads[0];
   const alerts: AlertInstance[] = [];
   for (const rule of rules) {
     if (!rule.enabled) continue;
+    const leads = effectiveLeads(options, rule);
+    if (leads.length === 0) continue;
+    const maxLead = leads[0];
     const from = Math.max(0, now - tolerance - maxLead);
     const events = eventTimesBetween(rule, from, now + maxLead);
     for (const eventTime of events) {
@@ -122,14 +122,13 @@ export function upcomingAlerts(
   options: AlertComputationOptions & { limit?: number } = {},
 ): AlertInstance[] {
   if (now === null || !Number.isFinite(now)) return [];
-  const leads = effectiveLeads(options);
-  if (leads.length === 0) return [];
   const limit = Math.max(0, Math.floor(options.limit ?? 8));
   if (limit === 0) return [];
 
   const alerts: AlertInstance[] = [];
   for (const rule of rules) {
     if (!rule.enabled) continue;
+    const leads = effectiveLeads(options, rule);
     for (const lead of leads) {
       // Each (rule, lead) is its own sorted stream of future alerts. Take at
       // most `limit` entries from each stream so a single far-future or
@@ -157,8 +156,8 @@ export function upcomingAlerts(
 }
 
 function sortAlerts(alerts: AlertInstance[]): AlertInstance[] {
-  // Lead 20 before 10 before 0 for alerts due at the same instant; power rune
-  // and shrine outrank routine jungle cues, matching how players triage calls.
+  // Higher leads sort first for alerts due at the same instant; power rune and
+  // shrine outrank routine jungle cues, matching how players triage calls.
   return [...alerts].sort((a, b) => {
     const byLead = b.lead - a.lead;
     if (byLead !== 0) return byLead;

@@ -77,8 +77,9 @@ export function getAlertChimePattern(lead: number): ChimeNote[] {
 
 /**
  * Synthesized chimes: no audio files, no network.
- * `lead` is the nominal alert lead (20, 10 or 0). When several alerts arrive
- * together, pass the smallest lead so urgent cues never hide behind a lower one.
+ * `lead` is the nominal alert lead (for example 20, 15, 10 or 0). When several
+ * alerts arrive together, pass the smallest lead so urgent cues never hide
+ * behind a lower one.
  */
 export function playAlertChime(lead: number): void {
   const ctx = getAudioContext();

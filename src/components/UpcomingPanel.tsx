@@ -11,6 +11,11 @@ export function UpcomingPanel({
   clockSeconds: number | null;
 }) {
   const rows = upcoming.slice(0, 5);
+  const leadLabels = Array.from(
+    new Set(upcoming.map((alert) => alert.lead).filter((lead) => lead > 0)),
+  )
+    .sort((a, b) => b - a)
+    .map((lead) => `${lead}s`);
   return (
     <section className="upcoming-card card" aria-label="接下来的提醒">
       <header className="upcoming-head">
@@ -21,7 +26,9 @@ export function UpcomingPanel({
           </span>
           <h2>接下来</h2>
         </div>
-        <span className="upcoming-badge">20s / 10s</span>
+        <span className="upcoming-badge">
+          {leadLabels.length > 0 ? leadLabels.join(' / ') : '提前提醒'}
+        </span>
       </header>
 
       <div className="upcoming-list" data-testid="upcoming-list">
@@ -46,7 +53,7 @@ export function UpcomingPanel({
                 <strong>{alert.title}</strong>
                 <span>
                   {alert.lead === 0 ? '事件时刻' : `提前 ${alert.lead} 秒`} ·{' '}
-                  {formatGameClock(alert.eventTime)} 刷新
+                  {formatGameClock(alert.eventTime)} 目标
                 </span>
               </div>
             </div>

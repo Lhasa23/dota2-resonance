@@ -255,7 +255,7 @@ function alertTexts(entries) {
   return entries.map((entry) => entry.text);
 }
 
-const TRIO = ['强化神符', '莲花池', '野怪堆叠'];
+const SIX_PM_EVENTS = ['强化神符', '莲花池'];
 
 function parseCssColor(value) {
   const text = String(value).trim();
@@ -689,8 +689,9 @@ try {
   await runScenario({
     name: 'demo: OCR locks, fires 20s/10s batches, opens PiP and stays duplicate-free',
     async run(page) {
-      // Starting at 05:10 leaves a 15s buffer before the first expected cue at
-      // 05:25, so slow OCR model loading cannot miss the 05:40/05:50 batches.
+      // Starting at 05:10 leaves a 20s buffer before the first expected cue at
+      // 05:30 (the single 15s pull cue for 05:45), so slow OCR model loading
+      // cannot miss the 05:30-05:50 sequence.
       await page.goto(`${baseUrl}/?demo=05:10`, { waitUntil: 'networkidle' });
       await page.getByRole('button', { name: /合成演示/ }).click();
       await page.waitForSelector('.dashboard-shell');
@@ -768,26 +769,27 @@ try {
         );
       }
 
-      // 05:25 pull(20s), 05:35 pull(10s), 05:40 power/lotus/stack (20s each).
-      await page.waitForFunction(() => window.__alertLog.length >= 5, undefined, {
-        timeout: 40000,
+      // 05:30 pull(15s for 05:45), 05:35 stack(20s for 05:55), 05:40
+      // power/lotus(20s each for 06:00).
+      await page.waitForFunction(() => window.__alertLog.length >= 4, undefined, {
+        timeout: 45000,
       });
       const firstEntries = await alertHistory(page);
       const hasCue = (key, lead) =>
         firstEntries.some((entry) => entry.key === key && entry.lead === lead);
-      assert.ok(hasCue('builtin-pull:345:20', 20), 'missing 05:25 pull 20s cue');
-      assert.ok(hasCue('builtin-pull:345:10', 10), 'missing 05:35 pull 10s cue');
+      assert.ok(
+        hasCue('builtin-pull:345:15', 15),
+        'missing the single 15s pull cue for the 05:45 target',
+      );
+      assert.ok(hasCue('builtin-stack:355:20', 20), 'missing 05:35 stack 20s cue');
       const twentyBatch = firstEntries.filter(
         (entry) =>
-          entry.lead === 20 &&
-          ['builtin-power:360:20', 'builtin-lotus:360:20', 'builtin-stack:360:20'].includes(
-            entry.key,
-          ),
+          entry.lead === 20 && ['builtin-power:360:20', 'builtin-lotus:360:20'].includes(entry.key),
       );
-      assert.equal(twentyBatch.length, 3, 'three 20s cues fire at 05:40');
+      assert.equal(twentyBatch.length, 2, 'two 20s cues fire at 05:40');
       assert.deepEqual(
         twentyBatch.map((entry) => entry.title),
-        ['强化神符', '莲花池', '野怪堆叠'],
+        ['强化神符', '莲花池'],
       );
       const fortieth = firstEntries.find((entry) => entry.key === 'builtin-power:360:20');
       assert.ok(fortieth?.clock, '20s power-rune cue must carry its game clock');
@@ -796,21 +798,21 @@ try {
         `20s batch should fire near 05:40, got ${fortieth.clock}`,
       );
       assert.equal(
-        new Set(firstEntries.slice(0, 5).map((entry) => entry.key)).size,
-        5,
-        'no duplicate cues before 05:50',
+        new Set(firstEntries.slice(0, 4).map((entry) => entry.key)).size,
+        4,
+        'no duplicate cues before 05:45',
       );
 
       if (pipSupported) {
         // The PiP DOM updates in a separate rendering path; under load the
-        // previous 10s batch can still be visible for a moment after the main
-        // page has already logged the 20s trio.
+        // previous single stack flash can still be visible for a moment after
+        // the main page has already logged the power/lotus pair.
         await page.waitForFunction(
           () => {
             const doc = window.documentPictureInPicture?.window?.document;
             return Boolean(
               doc?.getElementById('pip-flash')?.classList.contains('is-on') &&
-                (doc.getElementById('pip-flash-title')?.textContent ?? '').includes('20 秒后'),
+                (doc.getElementById('pip-flash-title')?.textContent ?? '').includes('2 项'),
             );
           },
           undefined,
@@ -824,32 +826,33 @@ try {
           };
         });
         assert.equal(pipFlash.on, true);
-        assert.match(pipFlash.title ?? '', /20 秒后/);
+        assert.match(pipFlash.title ?? '', /\d+ 秒后 · 强化神符 等 2 项/);
       }
       await page.waitForTimeout(650);
       await page.screenshot({ path: path.join(outDir, '03-multi-alert.png') });
 
-      // 05:50 power/lotus/stack (10s each). Pull's next 20s cue is at 05:55.
-      await page.waitForFunction(() => window.__alertLog.length >= 8, undefined, {
-        timeout: 40000,
+      // 05:45 stack(10s) and 05:50 power/lotus(10s each). The pull rule has no
+      // follow-up cue: it already fired its single 15s reminder at 05:30.
+      await page.waitForFunction(() => window.__alertLog.length >= 7, undefined, {
+        timeout: 45000,
       });
       const historyEntries = await alertHistory(page);
       const tenBatch = historyEntries.filter((entry) =>
-        ['builtin-power:360:10', 'builtin-lotus:360:10', 'builtin-stack:360:10'].includes(
+        ['builtin-stack:355:10', 'builtin-power:360:10', 'builtin-lotus:360:10'].includes(
           entry.key,
         ),
       );
-      assert.equal(tenBatch.length, 3, 'three 10s cues fire at 05:50');
+      assert.equal(tenBatch.length, 3, 'stack 10s at 05:45 plus the 06:00 pair at 05:50');
       assert.deepEqual(
         tenBatch.map((entry) => entry.title),
-        ['强化神符', '莲花池', '野怪堆叠'],
+        ['野怪堆叠', '强化神符', '莲花池'],
       );
       assert.equal(
-        new Set(historyEntries.slice(0, 8).map((entry) => entry.key)).size,
-        8,
-        'no duplicate reminder keys in the first eight cues',
+        new Set(historyEntries.slice(0, 7).map((entry) => entry.key)).size,
+        7,
+        'no duplicate reminder keys in the first seven cues',
       );
-      const fiftieth = historyEntries[7]?.clock;
+      const fiftieth = historyEntries.find((entry) => entry.key === 'builtin-power:360:10')?.clock;
       assert.ok(fiftieth, '10s batch must carry its game clock');
       assert.ok(
         clockSeconds(fiftieth) >= 350 && clockSeconds(fiftieth) < 360,
@@ -866,11 +869,14 @@ try {
   });
 
   await runScenario({
-    name: 'I-01 pregame: countdown is silent, horn starts the clock and first cue fires',
+    name: 'I-01 pregame: countdown is silent, horn starts the clock and the first pull cue fires at 01:00',
     async run(page) {
       // Long enough that even a slow runner can load Tesseract, observe the
-      // countdown state and finish its assertions before the horn.
-      await page.goto(`${baseUrl}/?demo=00:00&pregame=25`, { waitUntil: 'networkidle' });
+      // countdown state and finish its assertions before the horn. The
+      // post-horn clock starts at 00:30 so the first pull cue (01:00 for the
+      // 01:15 target) is reachable without making the suite wait a full extra
+      // minute; the old 00:05 pull cue no longer exists.
+      await page.goto(`${baseUrl}/?demo=00:30&pregame=25`, { waitUntil: 'networkidle' });
       await page.getByRole('button', { name: /合成演示/ }).click();
       await page.waitForSelector('.dashboard-shell');
       await page.waitForFunction(
@@ -911,20 +917,20 @@ try {
         await page.locator('[data-testid="game-clock"]').innerText(),
       );
       await page.waitForFunction(() => window.__alertLog.length >= 1, undefined, {
-        timeout: 15000,
+        timeout: 40000,
       });
       const entries = await alertHistory(page);
       assert.ok(
-        entries[0].key === 'builtin-pull:15:10' &&
-          entries[0].lead === 10 &&
+        entries[0].key === 'builtin-pull:75:15' &&
+          entries[0].lead === 15 &&
           entries[0].title === '拉野控兵线',
-        `first cue after the horn must be the 00:05 pull reminder, got ${JSON.stringify(entries.slice(0, 3))}`,
+        `first cue after the horn must be the 01:00 pull reminder for the 01:15 target, got ${JSON.stringify(entries.slice(0, 3))}`,
       );
-      assert.ok(entries[0].clock, 'horn cue must carry its game clock');
+      assert.ok(entries[0].clock, 'first pull cue must carry its game clock');
       const cueClock = clockSeconds(entries[0].clock);
       assert.ok(
-        cueClock >= 5 && cueClock <= 9,
-        `first post-horn cue should fire near 00:05, got ${entries[0].clock}`,
+        cueClock >= 60 && cueClock <= 64,
+        `first post-horn cue should fire near 01:00, got ${entries[0].clock}`,
       );
     },
   });
@@ -960,12 +966,16 @@ try {
         timeout: 15000,
       });
       const history = alertTexts(await alertHistory(page));
-      for (const title of TRIO) {
+      for (const title of SIX_PM_EVENTS) {
         assert.ok(
           history.some((text) => text.includes('事件时刻') && text.includes(`现在 · ${title}`)),
           `missing event-time alert for ${title}`,
         );
       }
+      assert.ok(
+        history.some((text) => text.includes('提前 15 秒提醒') && text.includes('拉野控兵线')),
+        '06:00 should also carry the pull 15s cue for 06:15',
+      );
       await page.waitForTimeout(350);
       await page.screenshot({ path: path.join(outDir, '05-manual-event-time.png') });
 
