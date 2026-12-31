@@ -87,6 +87,9 @@ export function readClockSignature(
   roi: Roi,
   canvas: HTMLCanvasElement,
 ): ClockFrameSignature | null {
+  if (typeof HTMLVideoElement === 'undefined' || !(video instanceof HTMLVideoElement)) {
+    return null;
+  }
   const sourceWidth = video.videoWidth;
   const sourceHeight = video.videoHeight;
   if (!sourceWidth || !sourceHeight || video.readyState < 2) return null;

@@ -1,10 +1,21 @@
 import { act, renderHook } from '@testing-library/react';
 import type { Worker } from 'tesseract.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  CLOCK_PAUSE_STABLE_MS,
+  CLOCK_SAMPLE_INTERVAL_MS,
+  type ClockFrameSignature,
+  readClockSignature,
+} from '../lib/clockRegion';
 import type { DiagnosticEvent } from '../lib/diagnostics';
 import type { OcrReading } from '../lib/ocr';
 import { ensureOcrWorker, readClockFromVideo } from '../lib/ocr';
 import { OCR_EXTRAPOLATION_LIMIT_MS, OCR_POLL_INTERVAL_MS, useOcrClock } from './useOcrClock';
+
+vi.mock('../lib/clockRegion', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../lib/clockRegion')>();
+  return { ...actual, readClockSignature: vi.fn(() => null) };
+});
 
 vi.mock('../lib/ocr', () => ({
   ensureOcrWorker: vi.fn(
@@ -18,6 +29,7 @@ vi.mock('../lib/ocr', () => ({
 }));
 
 const readMock = vi.mocked(readClockFromVideo);
+const signatureMock = vi.mocked(readClockSignature);
 const workerMock = vi.mocked(ensureOcrWorker);
 const POLL = OCR_POLL_INTERVAL_MS;
 
@@ -58,11 +70,17 @@ function publishedNumbers(onReading: ReturnType<typeof vi.fn>): number[] {
     .filter((value): value is number => value !== null);
 }
 
+function frameSignature(fill: number): ClockFrameSignature {
+  return { width: 16, height: 8, data: new Uint8Array(128).fill(fill) };
+}
+
 beforeEach(() => {
   vi.useFakeTimers({
     toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'performance'],
   });
   readMock.mockReset();
+  signatureMock.mockReset();
+  signatureMock.mockReturnValue(null);
   workerMock.mockClear();
 });
 
@@ -441,5 +459,55 @@ describe('useOcrClock', () => {
     expect(onReading.mock.calls.length).toBe(callsAtLock);
     await advance(1000);
     expect(onReading.mock.calls.at(-1)?.[0] as number).toBeGreaterThanOrEqual(605);
+  });
+
+  it('clears the clock while the clock picture is frozen and reacquires after it resumes', async () => {
+    const live = liveClock(600);
+    readMock.mockImplementation(async () => live());
+    let signatureMode: 'static' | 'changing' = 'static';
+    let changingCount = 0;
+    const still = frameSignature(100);
+    signatureMock.mockImplementation(() => {
+      if (signatureMode === 'static') return still;
+      changingCount += 1;
+      return frameSignature(10 + (changingCount % 6) * 40);
+    });
+    const onReading = vi.fn();
+    const { result } = renderHook(() => useOcrClock({ active: true, videoRef, roi, onReading }));
+    await advanceUntil(() => result.current.status.phase === 'locked', 10000);
+
+    readMock.mockImplementation(async () => null);
+    await advance(CLOCK_PAUSE_STABLE_MS + CLOCK_SAMPLE_INTERVAL_MS * 3);
+    expect(result.current.status.phase).toBe('searching');
+    expect(result.current.status.message).toContain('暂停');
+    expect(onReading).toHaveBeenLastCalledWith(null);
+
+    signatureMode = 'changing';
+    const resumed = liveClock(700);
+    readMock.mockImplementation(async () => resumed());
+    await advance(CLOCK_SAMPLE_INTERVAL_MS + 50);
+    await advanceUntil(() => result.current.status.phase === 'locked', 5000);
+    expect(result.current.status.phase).toBe('locked');
+    expect(onReading.mock.calls.at(-1)?.[0] as number).toBeGreaterThanOrEqual(700);
+  });
+
+  it('keeps extrapolating when OCR fails but the clock picture is still changing', async () => {
+    const live = liveClock(600);
+    readMock.mockImplementation(async () => live());
+    let count = 0;
+    signatureMock.mockImplementation(() => {
+      count += 1;
+      return frameSignature(10 + (count % 6) * 40);
+    });
+    const onReading = vi.fn();
+    const { result } = renderHook(() => useOcrClock({ active: true, videoRef, roi, onReading }));
+    await advanceUntil(() => result.current.status.phase === 'locked', 10000);
+    const lockedAt = onReading.mock.calls.at(-1)?.[0] as number;
+
+    readMock.mockImplementation(async () => null);
+    await advance(CLOCK_PAUSE_STABLE_MS + 1000);
+    expect(result.current.status.message).not.toContain('暂停');
+    expect(onReading.mock.calls.at(-1)?.[0] as number).toBeGreaterThan(lockedAt);
+    expect(onReading.mock.calls.at(-1)?.[0]).not.toBeNull();
   });
 });

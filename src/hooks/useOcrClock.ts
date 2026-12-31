@@ -1,4 +1,10 @@
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
+import {
+  CLOCK_PAUSE_STABLE_MS,
+  CLOCK_SAMPLE_INTERVAL_MS,
+  ClockFrameMonitor,
+  readClockSignature,
+} from '../lib/clockRegion';
 import { ClockTracker } from '../lib/clockTracker';
 import { emitDiagnostic } from '../lib/diagnostics';
 import {
@@ -108,6 +114,10 @@ export function useOcrClock({
     let anchorAt = 0;
     let lastPublished: number | null = null;
     let holdTickerUntil = 0;
+    let clockRegionPaused = false;
+    let lastAcceptedObservedAt = performance.now();
+    const frameMonitor = new ClockFrameMonitor();
+    const signatureCanvas = document.createElement('canvas');
 
     const publish = (seconds: number | null) => {
       if (seconds === lastPublished) return;
@@ -127,6 +137,46 @@ export function useOcrClock({
       if (elapsedMs > OCR_EXTRAPOLATION_LIMIT_MS) return;
       publish(anchorSeconds + Math.floor(elapsedMs / 1000));
     }, OCR_TICK_INTERVAL_MS);
+
+    const sampleClockPicture = () => {
+      if (cancelled) return;
+      const video = videoRef.current;
+      if (!video) return;
+      const now = performance.now();
+      const signature = readClockSignature(video, roiRef.current, signatureCanvas);
+      if (!signature) return;
+      const picture = frameMonitor.update(signature, now);
+      if (clockRegionPaused) {
+        if (picture.changed) {
+          clockRegionPaused = false;
+          setStatus((previous) =>
+            previous.phase === 'searching'
+              ? { ...previous, message: '检测到时钟画面恢复变化 · 正在重新确认时钟…' }
+              : previous,
+          );
+        }
+        return;
+      }
+      if (
+        anchorSeconds !== null &&
+        picture.initialized &&
+        picture.stableMs >= CLOCK_PAUSE_STABLE_MS &&
+        now - lastAcceptedObservedAt >= CLOCK_PAUSE_STABLE_MS
+      ) {
+        clockRegionPaused = true;
+        failedStreak = 0;
+        trackerRef.current.reset(null, now);
+        anchorSeconds = null;
+        publish(null);
+        setStatus({
+          phase: 'searching',
+          message: '时钟画面未变化 · 可能已暂停，恢复后会自动重新确认',
+          successfulReads,
+          failedReads,
+        });
+      }
+    };
+    const monitorTimer = window.setInterval(sampleClockPicture, CLOCK_SAMPLE_INTERVAL_MS);
 
     setStatus({
       phase: 'loading',
@@ -179,6 +229,10 @@ export function useOcrClock({
 
     const run = async () => {
       if (cancelled) return;
+      if (clockRegionPaused) {
+        schedule(CLOCK_SAMPLE_INTERVAL_MS);
+        return;
+      }
       const video = videoRef.current;
       if (!video || video.readyState < 2) {
         schedule(350);
@@ -189,6 +243,10 @@ export function useOcrClock({
       try {
         await ensureOcrWorker(onProgress);
         if (cancelled) return;
+        if (clockRegionPaused) {
+          schedule(CLOCK_SAMPLE_INTERVAL_MS);
+          return;
+        }
         if (!engineReady) {
           engineReady = true;
           setStatus((previous) =>
@@ -208,6 +266,10 @@ export function useOcrClock({
           (attempt) => attempts.push(attempt),
         );
         if (cancelled) return;
+        if (clockRegionPaused) {
+          schedule(CLOCK_SAMPLE_INTERVAL_MS);
+          return;
+        }
         const completedAt = performance.now();
         const durationMs = Math.max(0, Math.round(completedAt - passStartedAt));
         const hidden = document.hidden;
@@ -271,6 +333,7 @@ export function useOcrClock({
             if (result.matchStarted) onGameStartRef.current?.();
             failedStreak = 0;
             lastSuccessAt = Date.now();
+            lastAcceptedObservedAt = completedAt;
             successfulReads += 1;
             anchorSeconds = result.seconds;
             anchorAt = passStartedAt;
@@ -358,6 +421,7 @@ export function useOcrClock({
       cancelled = true;
       window.clearTimeout(timer);
       window.clearInterval(ticker);
+      window.clearInterval(monitorTimer);
       setOcrProgressListener(null);
     };
   }, [active, epoch, videoRef]);
