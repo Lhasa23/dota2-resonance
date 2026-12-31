@@ -590,6 +590,19 @@ const summary = {
   ocr: {
     durationMs: describe(ocrPasses.map((event) => event.durationMs)),
     workerReadyMs: describe(workerReady.map((event) => event.durationMs)),
+    // Screen-capture streams report captureTime; canvas/demo streams only
+    // report presentationTime. A null age means the browser exposed neither
+    // and the reading fell back to the OCR start time.
+    frameAgeMs: describe(
+      diagnostics.filter((event) => event.type === 'ocr-pass').map((event) => event.frameAgeMs),
+    ),
+    frameSources: diagnostics
+      .filter((event) => event.type === 'ocr-pass')
+      .reduce((accumulator, event) => {
+        const source = event.frameSource ?? 'fallback';
+        accumulator[source] = (accumulator[source] ?? 0) + 1;
+        return accumulator;
+      }, {}),
   },
   reminders: {
     latencySeconds: describe(reminderEvents.map((reminder) => reminder.latencySeconds)),
