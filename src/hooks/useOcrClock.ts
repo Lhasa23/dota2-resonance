@@ -122,6 +122,10 @@ export function useOcrClock({
     let engineReady = false;
     let failedReads = 0;
     let successfulReads = 0;
+    // True while the tracker is acquiring a fresh clock (after the horn, a
+    // resync or a pause). It must survive a failed OCR pass so one empty frame
+    // does not drop the confirm cadence back to the steady poll interval.
+    let acquiringFast = false;
     const cropCanvas = document.createElement('canvas');
     const outCanvas = document.createElement('canvas');
     let anchorSeconds: number | null = null;
@@ -190,6 +194,7 @@ export function useOcrClock({
         now - lastAcceptedObservedAt >= CLOCK_PAUSE_STABLE_MS
       ) {
         clockRegionPaused = true;
+        acquiringFast = false;
         failedStreak = 0;
         trackerRef.current.reset(null, now);
         anchorSeconds = null;
@@ -365,6 +370,7 @@ export function useOcrClock({
 
           if (result.accepted && result.phase === 'locked' && result.seconds !== null) {
             if (result.matchStarted) onGameStartRef.current?.();
+            acquiringFast = false;
             failedStreak = 0;
             lastSuccessAt = Date.now();
             lastAcceptedObservedAt = completedAt;
@@ -405,6 +411,7 @@ export function useOcrClock({
           } else if (result.reason === 'rejected') {
             noteFailure('时钟读数异常 · 可点击「重新同步」');
           } else if (result.phase === 'pregame') {
+            acquiringFast = false;
             failedStreak = 0;
             lastSuccessAt = Date.now();
             anchorSeconds = null;
@@ -420,6 +427,7 @@ export function useOcrClock({
               failedReads,
             });
           } else if (result.phase === 'acquiring') {
+            acquiringFast = true;
             failedStreak = 0;
             lastSuccessAt = Date.now();
             confirming = true;
@@ -457,7 +465,7 @@ export function useOcrClock({
         schedule(1600);
         return;
       }
-      schedule(confirming ? OCR_CONFIRM_INTERVAL_MS : OCR_POLL_INTERVAL_MS);
+      schedule(confirming || acquiringFast ? OCR_CONFIRM_INTERVAL_MS : OCR_POLL_INTERVAL_MS);
     };
 
     void run();
