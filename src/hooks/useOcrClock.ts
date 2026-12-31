@@ -14,7 +14,21 @@ import {
   readClockFromVideo,
   setOcrProgressListener,
 } from '../lib/ocr';
+import {
+  type FrameTimestamp,
+  OCR_DISPLAY_PHASE_CENTER_MS,
+  pickVideoFrameTimestamp,
+  resolveReadingTiming,
+  type VideoFrameTimingMetadata,
+} from '../lib/videoFrameTime';
 import type { ClockStatus, Roi } from '../types';
+
+type FrameCallbackVideo = HTMLVideoElement & {
+  requestVideoFrameCallback?: (
+    callback: (now: number, metadata: VideoFrameTimingMetadata) => void,
+  ) => number;
+  cancelVideoFrameCallback?: (handle: number) => void;
+};
 
 const INITIAL_STATUS: ClockStatus = {
   phase: 'idle',
@@ -28,7 +42,7 @@ export const OCR_POLL_INTERVAL_MS = 800;
 /** While confirming a fresh series, poll faster so early match cues are not missed. */
 export const OCR_CONFIRM_INTERVAL_MS = 350;
 /** Tick the locally interpolated clock at sub-second resolution between OCR passes. */
-export const OCR_TICK_INTERVAL_MS = 250;
+export const OCR_TICK_INTERVAL_MS = 100;
 /**
  * After the first lock (or first lock after a resync/next-match countdown),
  * let React commit the raw OCR reading and run the reminder effect before the
@@ -118,6 +132,18 @@ export function useOcrClock({
     let lastAcceptedObservedAt = performance.now();
     const frameMonitor = new ClockFrameMonitor();
     const signatureCanvas = document.createElement('canvas');
+    let latestFrame: FrameTimestamp | null = null;
+    let frameCallbackHandle: number | null = null;
+    const frameVideo = videoRef.current as FrameCallbackVideo | null;
+    const registerVideoFrame = () => {
+      if (cancelled || !frameVideo?.requestVideoFrameCallback) return;
+      frameCallbackHandle = frameVideo.requestVideoFrameCallback((now, metadata) => {
+        const timestamp = pickVideoFrameTimestamp(metadata, now);
+        if (timestamp) latestFrame = timestamp;
+        registerVideoFrame();
+      });
+    };
+    registerVideoFrame();
 
     const publish = (seconds: number | null) => {
       if (seconds === lastPublished) return;
@@ -257,6 +283,7 @@ export function useOcrClock({
         }
 
         passStartedAt = performance.now();
+        const frameAtRead = latestFrame;
         const attempts: ClockOcrAttempt[] = [];
         const reading = await readClockFromVideo(
           video,
@@ -273,6 +300,9 @@ export function useOcrClock({
         const completedAt = performance.now();
         const durationMs = Math.max(0, Math.round(completedAt - passStartedAt));
         const hidden = document.hidden;
+        const timing = resolveReadingTiming(passStartedAt, frameAtRead, {
+          phaseCenterMs: OCR_DISPLAY_PHASE_CENTER_MS,
+        });
         const attemptDiagnostics = attempts.map((attempt) => ({
           variant: attempt.variant,
           rawText: attempt.text.replace(/\s+/g, ' ').trim().slice(0, 120),
@@ -297,6 +327,8 @@ export function useOcrClock({
             variant: null,
             rawText: attemptText,
             attempts: attemptDiagnostics,
+            frameAgeMs: timing.frameAgeMs,
+            frameSource: timing.frameSource,
             phase: 'no-reading',
             accepted: false,
             reason: 'no-reading',
@@ -305,10 +337,10 @@ export function useOcrClock({
         } else {
           const result = trackerRef.current.push(
             reading.seconds,
-            // The frame was sampled when OCR started. Using the completion
-            // time would charge a slow OCR pass against the clock's allowed
-            // advance and reject the next correct reading as a jump.
-            passStartedAt,
+            // Prefer the presented frame's own timestamp: captured video can
+            // lag real time even before OCR starts. Falling back to pass start
+            // keeps the previous behavior when the browser exposes no timing.
+            timing.trackerTime,
             reading.confidence,
           );
           const rawText = reading.rawText.replace(/\s+/g, ' ').trim().slice(0, 28);
@@ -323,6 +355,8 @@ export function useOcrClock({
             variant: reading.variant,
             rawText,
             attempts: attemptDiagnostics,
+            frameAgeMs: timing.frameAgeMs,
+            frameSource: timing.frameSource,
             phase: result.phase,
             accepted: result.accepted,
             reason: result.reason,
@@ -336,17 +370,27 @@ export function useOcrClock({
             lastAcceptedObservedAt = completedAt;
             successfulReads += 1;
             anchorSeconds = result.seconds;
-            anchorAt = passStartedAt;
             // While OCR was busy the game clock kept moving. Keep the reading
             // itself for the first publication so a slow locking pass cannot
             // jump straight over an early 4s reminder window (e.g. 00:05);
             // the interpolation ticker catches up to "now" once that reading
             // has had a chance to render and dispatch its reminders.
             const firstPublication = lastPublished === null;
-            if (firstPublication) holdTickerUntil = completedAt + OCR_FIRST_CLOCK_SETTLE_MS;
-            const compensated =
-              result.seconds + Math.floor(Math.max(0, completedAt - passStartedAt) / 1000);
-            publish(firstPublication ? result.seconds : compensated);
+            if (firstPublication) {
+              anchorAt = timing.trackerTime;
+              holdTickerUntil = completedAt + OCR_FIRST_CLOCK_SETTLE_MS;
+              publish(result.seconds);
+            } else {
+              // Anchor subsequent readings at the presented frame time minus a
+              // half-second phase center: this removes capture/presentation
+              // latency and centers the unknown sub-second phase of the game's
+              // whole-second display, so alerts stop systematically trailing.
+              anchorAt = timing.displayAnchorTime;
+              publish(
+                result.seconds +
+                  Math.floor(Math.max(0, completedAt - timing.displayAnchorTime) / 1000),
+              );
+            }
             setStatus({
               phase: 'locked',
               message: '已锁定 · 本地 OCR',
@@ -422,6 +466,9 @@ export function useOcrClock({
       window.clearTimeout(timer);
       window.clearInterval(ticker);
       window.clearInterval(monitorTimer);
+      if (frameCallbackHandle !== null && frameVideo?.cancelVideoFrameCallback) {
+        frameVideo.cancelVideoFrameCallback(frameCallbackHandle);
+      }
       setOcrProgressListener(null);
     };
   }, [active, epoch, videoRef]);

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   CLOCK_PAUSE_STABLE_MS,
   ClockFrameMonitor,
-  signaturesDiffer,
   type ClockFrameSignature,
+  signaturesDiffer,
 } from './clockRegion';
 
 function signature(fill: number, width = 16, height = 8): ClockFrameSignature {

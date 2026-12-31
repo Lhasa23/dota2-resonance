@@ -22,6 +22,10 @@ export type DiagnosticEvent =
         rawText: string;
         confidence: number;
       }>;
+      /** How old the presented video frame was when this OCR pass started. */
+      frameAgeMs?: number | null;
+      /** Which video-frame clock supplied the reading's anchor. */
+      frameSource?: 'capture' | 'presentation' | null;
       phase: string;
       accepted: boolean;
       reason: string;

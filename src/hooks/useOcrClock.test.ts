@@ -482,6 +482,14 @@ describe('useOcrClock', () => {
     expect(result.current.status.message).toContain('暂停');
     expect(onReading).toHaveBeenLastCalledWith(null);
 
+    // Even if OCR could still produce a plausible frozen reading, a paused
+    // clock picture must stay silent until it changes again.
+    const callsAtPause = onReading.mock.calls.length;
+    readMock.mockResolvedValue(reading(604));
+    await advance(2000);
+    expect(onReading.mock.calls.length).toBe(callsAtPause);
+    expect(result.current.status.phase).toBe('searching');
+
     signatureMode = 'changing';
     const resumed = liveClock(700);
     readMock.mockImplementation(async () => resumed());
@@ -509,6 +517,34 @@ describe('useOcrClock', () => {
     expect(result.current.status.message).not.toContain('暂停');
     expect(onReading.mock.calls.at(-1)?.[0] as number).toBeGreaterThan(lockedAt);
     expect(onReading.mock.calls.at(-1)?.[0]).not.toBeNull();
+  });
+
+  it('drops an OCR pass that finishes after the clock picture has frozen', async () => {
+    const live = liveClock(600);
+    readMock.mockImplementation(async () => live());
+    signatureMock.mockReturnValue(frameSignature(100));
+    const onReading = vi.fn();
+    const { result } = renderHook(() => useOcrClock({ active: true, videoRef, roi, onReading }));
+    await advanceUntil(() => result.current.status.phase === 'locked', 10000);
+
+    const pendingRead: { finish: ((value: OcrReading) => void) | null } = { finish: null };
+    readMock.mockImplementation(
+      () =>
+        new Promise<OcrReading>((resolve) => {
+          pendingRead.finish = resolve;
+        }),
+    );
+    await advance(900);
+    await advance(700);
+    expect(pendingRead.finish).not.toBeNull();
+    expect(result.current.status.message).toContain('暂停');
+    const callsAtPause = onReading.mock.calls.length;
+
+    pendingRead.finish?.(reading(604));
+    await advance(1);
+    expect(onReading).toHaveBeenLastCalledWith(null);
+    expect(onReading.mock.calls.length).toBe(callsAtPause);
+    expect(result.current.status.phase).toBe('searching');
   });
 
   it('uses the presented frame capture timestamp to compensate for capture latency', async () => {
@@ -551,5 +587,52 @@ describe('useOcrClock', () => {
       frameSource: 'capture',
     });
     window.removeEventListener('resonance:diagnostic', listener);
+  });
+
+  it('uses the presented frame timestamp to advance the displayed clock promptly', async () => {
+    let nextReading = 600;
+    readMock.mockImplementation(async () => reading(nextReading++));
+    let deliverFrame: ((captureTime: number) => void) | null = null;
+    const requestVideoFrameCallback = vi.fn(
+      (
+        callback: (
+          now: number,
+          metadata: { captureTime?: number; presentationTime?: number },
+        ) => void,
+      ) => {
+        deliverFrame = (captureTime) => callback(performance.now(), { captureTime });
+        return 1;
+      },
+    );
+    const frameVideo = {
+      readyState: 2,
+      videoWidth: 1280,
+      videoHeight: 720,
+      requestVideoFrameCallback,
+      cancelVideoFrameCallback: vi.fn(),
+    } as unknown as HTMLVideoElement;
+    const onReading = vi.fn();
+    const frameVideoRef = { current: frameVideo };
+    const { result } = renderHook(() =>
+      useOcrClock({
+        active: true,
+        videoRef: frameVideoRef,
+        roi,
+        onReading,
+      }),
+    );
+
+    await advanceUntil(() => result.current.status.phase === 'locked', 10000);
+    expect(onReading.mock.calls.at(-1)?.[0]).toBe(604);
+
+    // A frame captured half a second before it is presented, then read by an
+    // OCR pass 800ms after the lock, must be compensated at once. The ticker
+    // is still inside its first-lock render grace, so only the reading's frame
+    // timestamp can advance the clock to 606 here.
+    window.setTimeout(() => deliverFrame?.(performance.now() - 500), 700);
+    await advance(900);
+
+    expect(result.current.status.phase).toBe('locked');
+    expect(onReading.mock.calls.at(-1)?.[0]).toBe(606);
   });
 });
