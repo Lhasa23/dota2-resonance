@@ -10,7 +10,12 @@ import {
 import type { DiagnosticEvent } from '../lib/diagnostics';
 import type { OcrReading } from '../lib/ocr';
 import { ensureOcrWorker, readClockFromVideo } from '../lib/ocr';
-import { OCR_EXTRAPOLATION_LIMIT_MS, OCR_POLL_INTERVAL_MS, useOcrClock } from './useOcrClock';
+import {
+  OCR_CONFIRM_INTERVAL_MS,
+  OCR_EXTRAPOLATION_LIMIT_MS,
+  OCR_POLL_INTERVAL_MS,
+  useOcrClock,
+} from './useOcrClock';
 
 vi.mock('../lib/clockRegion', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../lib/clockRegion')>();
@@ -111,6 +116,27 @@ describe('useOcrClock', () => {
     expect(readMock).toHaveBeenCalledTimes(callsAtLock);
     await advance(101);
     expect(readMock).toHaveBeenCalledTimes(callsAtLock + 1);
+  });
+
+  it('keeps the fast confirmation cadence after a failed OCR pass while acquiring', async () => {
+    const live = liveClock(600);
+    let calls = 0;
+    readMock.mockImplementation(async () => {
+      calls += 1;
+      return calls === 2 ? null : live();
+    });
+    const { result } = renderHook(() =>
+      useOcrClock({ active: true, videoRef, roi, onReading: vi.fn() }),
+    );
+
+    await advance(1);
+    expect(result.current.status.phase).toBe('acquiring');
+    await advance(349);
+    await advance(1);
+    expect(readMock).toHaveBeenCalledTimes(2);
+
+    await advance(OCR_CONFIRM_INTERVAL_MS);
+    expect(readMock).toHaveBeenCalledTimes(3);
   });
 
   it('holds the scheduler silent through pre-game countdown, then starts on the horn', async () => {
