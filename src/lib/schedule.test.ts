@@ -24,12 +24,14 @@ function custom(partial: Partial<TimerRule>): TimerRule {
 }
 
 describe('eventTimesBetween', () => {
-  it('generates stack, power, shrine, lotus and pull occurrences', () => {
-    expect(eventTimesBetween(rules[0], 0, 200)).toEqual([60, 120, 180]);
+  it('generates stack targets at xx:55 and pull targets at xx:15 / xx:45', () => {
+    // Stacking is timed from the minute before the camp refresh. Pull alerts
+    // start with the first real camp at 1:00, so 0:15 / 0:45 must not fire.
+    expect(eventTimesBetween(rules[0], 0, 200)).toEqual([115, 175]);
     expect(eventTimesBetween(rules[2], 300, 900)).toEqual([360, 480, 600, 720, 840]);
     expect(eventTimesBetween(rules[3], 0, 1500)).toEqual([420, 840, 1260]);
     expect(eventTimesBetween(rules[4], 0, 600)).toEqual([180, 360, 540]);
-    expect(eventTimesBetween(rules[1], 0, 200)).toEqual([15, 45, 75, 105, 135, 165, 195]);
+    expect(eventTimesBetween(rules[1], 0, 200)).toEqual([75, 105, 135, 165, 195]);
   });
 
   it('respects the lower bound and starts the same sequence regardless of window', () => {
@@ -47,32 +49,32 @@ describe('eventTimesBetween', () => {
 });
 
 describe('dueAlerts', () => {
-  it('fires exactly at 20s and 10s before a stack refresh', () => {
-    expect(dueAlerts(rules, 39, options)).toEqual([]);
-    const at20 = dueAlerts(rules, 40, options);
+  it('fires at 20s and 10s before each xx:55 stacking target', () => {
+    expect(dueAlerts(rules, 94, options)).toEqual([]);
+    const at20 = dueAlerts(rules, 95, options);
     expect(at20.map((a) => [a.ruleId, a.lead, a.remaining])).toEqual([['builtin-stack', 20, 20]]);
     // The 20s window lasts for the OCR tolerance, then closes before the 10s cue.
-    expect(dueAlerts(rules, 43, options).map((a) => a.lead)).toEqual([20]);
-    expect(dueAlerts(rules, 44, options)).toEqual([]);
-    expect(dueAlerts(rules, 49, options)).toEqual([]);
-    const at10 = dueAlerts(rules, 50, options);
+    expect(dueAlerts(rules, 98, options).map((a) => a.lead)).toEqual([20]);
+    expect(dueAlerts(rules, 99, options)).toEqual([]);
+    expect(dueAlerts(rules, 104, options)).toEqual([]);
+    const at10 = dueAlerts(rules, 105, options);
     expect(at10.map((a) => [a.ruleId, a.lead, a.remaining])).toEqual([['builtin-stack', 10, 10]]);
-    expect(dueAlerts(rules, 59, options)).toEqual([]);
-    expect(dueAlerts(rules, 60, options)).toEqual([]);
+    expect(dueAlerts(rules, 109, options)).toEqual([]);
+    expect(dueAlerts(rules, 115, options)).toEqual([]);
   });
 
   it('reports the true remaining time if OCR lands late inside the window', () => {
-    const [alert] = dueAlerts(rules, 42, options);
+    const [alert] = dueAlerts(rules, 97, options);
     expect(alert.lead).toBe(20);
     expect(alert.remaining).toBe(18);
-    expect(alert.alertTime).toBe(40);
-    expect(alert.eventTime).toBe(60);
+    expect(alert.alertTime).toBe(95);
+    expect(alert.eventTime).toBe(115);
   });
 
   it('uses stable keys and never re-labels the same occurrence', () => {
-    const a = dueAlerts(rules, 40, options)[0];
-    const b = dueAlerts(rules, 41, options)[0];
-    expect(a.key).toBe('builtin-stack:60:20');
+    const a = dueAlerts(rules, 95, options)[0];
+    const b = dueAlerts(rules, 96, options)[0];
+    expect(a.key).toBe('builtin-stack:115:20');
     expect(b.key).toBe(a.key);
   });
 
@@ -103,44 +105,49 @@ describe('dueAlerts', () => {
     expect(dueAlerts(rules, 170, options).map((a) => a.ruleId)).toContain('builtin-lotus');
   });
 
-  it('fires pull cues 20s and 10s before each :15 / :45 phase', () => {
-    // Event at 0:15: the 20s cue would be at -0:05 and must not fire.
-    expect(dueAlerts(rules, 0, options).map((a) => a.ruleId)).not.toContain('builtin-pull');
+  it('fires one 15s pull cue from 1:15 onward, never the old 20s/10s pair', () => {
+    expect(dueAlerts(rules, 59, options).filter((a) => a.ruleId === 'builtin-pull')).toEqual([]);
     expect(
-      dueAlerts(rules, 5, options)
+      dueAlerts(rules, 60, options)
         .filter((a) => a.ruleId === 'builtin-pull')
-        .map((a) => a.lead),
-    ).toEqual([10]);
+        .map((a) => [a.lead, a.eventTime, a.remaining]),
+    ).toEqual([[15, 75, 15]]);
+    // The 15s window closes after the 4s tolerance; no 10s or 20s follow-up.
+    expect(dueAlerts(rules, 63, options).filter((a) => a.ruleId === 'builtin-pull')).toHaveLength(
+      1,
+    );
+    for (const now of [64, 70, 74, 75, 95]) {
+      expect(dueAlerts(rules, now, options).filter((a) => a.ruleId === 'builtin-pull')).toEqual([]);
+    }
     expect(
-      dueAlerts(rules, 25, options)
-        .filter((a) => a.ruleId === 'builtin-pull')
-        .map((a) => a.lead),
-    ).toEqual([20]);
-    expect(
-      dueAlerts(rules, 35, options)
-        .filter((a) => a.ruleId === 'builtin-pull')
-        .map((a) => a.lead),
-    ).toEqual([10]);
-    // Next minute's :15 pulls are cued at :55 and :05.
-    expect(
-      dueAlerts(rules, 55, options)
+      dueAlerts(rules, 90, { ...options, alertAtEvent: true })
         .filter((a) => a.ruleId === 'builtin-pull')
         .map((a) => [a.lead, a.eventTime]),
-    ).toEqual([[20, 75]]);
+    ).toEqual([[15, 105]]);
+    expect(
+      dueAlerts(rules, 105, { ...options, alertAtEvent: true })
+        .filter((a) => a.ruleId === 'builtin-pull')
+        .map((a) => [a.lead, a.eventTime]),
+    ).toEqual([[0, 105]]);
   });
 
   it('handles overlapping events with priority order and distinct keys', () => {
-    // At 05:50 power rune, lotus and the 06:00 camp refresh get their 10s cue.
+    // At 05:40 and 05:50 the 06:00 power rune and lotus pool share a batch.
     const alerts = dueAlerts(rules, 350, options);
     const atSix = alerts.filter((a) => a.eventTime === 360);
-    expect(atSix.map((a) => a.ruleId)).toEqual(['builtin-power', 'builtin-lotus', 'builtin-stack']);
-    expect(new Set(atSix.map((a) => a.key)).size).toBe(3);
-    // At 05:40 both get their 20s cue.
+    expect(atSix.map((a) => a.ruleId)).toEqual(['builtin-power', 'builtin-lotus']);
+    expect(new Set(atSix.map((a) => a.key)).size).toBe(2);
     expect(
       dueAlerts(rules, 340, options)
         .filter((a) => a.eventTime === 360)
         .map((a) => a.ruleId),
-    ).toEqual(['builtin-power', 'builtin-lotus', 'builtin-stack']);
+    ).toEqual(['builtin-power', 'builtin-lotus']);
+    // Stacking's target is 05:55, so its 10s cue is earlier than the 06:00 batch.
+    expect(
+      dueAlerts(rules, 345, options)
+        .filter((a) => a.ruleId === 'builtin-stack')
+        .map((a) => [a.eventTime, a.lead]),
+    ).toEqual([[355, 10]]);
   });
 
   it('skips disabled rules and disabled event-time alerts', () => {
@@ -150,6 +157,22 @@ describe('dueAlerts', () => {
     expect(
       dueAlerts(onlyPower, 360, { ...options, alertAtEvent: true }).map((a) => a.lead),
     ).toEqual([0]);
+  });
+
+  it('uses a rule-specific lead list instead of the global 20s/10s defaults', () => {
+    const pullLike = custom({
+      id: 'custom-pull',
+      schedule: { start: 75, repeat: 60, offsets: [0] },
+      leadTimes: [15],
+    });
+    expect(dueAlerts([pullLike], 60, options).map((a) => a.lead)).toEqual([15]);
+    expect(dueAlerts([pullLike], 65, options)).toEqual([]);
+    expect(dueAlerts([pullLike], 70, options)).toEqual([]);
+    expect(
+      dueAlerts([pullLike], 75, { ...options, alertAtEvent: true }).map((a) => a.lead),
+    ).toEqual([0]);
+    // A rule-level override still beats an explicit global lead list.
+    expect(dueAlerts([pullLike], 65, { ...options, leadTimes: [20, 10] })).toEqual([]);
   });
 
   it('respects one-shot and repeat rules', () => {
@@ -170,12 +193,12 @@ describe('upcomingAlerts', () => {
   it('returns future alerts in chronological order', () => {
     const upcoming = upcomingAlerts(rules, 0, { ...options, limit: 6 });
     expect(upcoming.map((a) => [a.ruleId, a.alertTime, a.lead])).toEqual([
-      ['builtin-pull', 5, 10],
-      ['builtin-pull', 25, 20],
-      ['builtin-pull', 35, 10],
-      ['builtin-stack', 40, 20],
-      ['builtin-stack', 50, 10],
-      ['builtin-pull', 55, 20],
+      ['builtin-pull', 60, 15],
+      ['builtin-pull', 90, 15],
+      ['builtin-stack', 95, 20],
+      ['builtin-stack', 105, 10],
+      ['builtin-pull', 120, 15],
+      ['builtin-pull', 150, 15],
     ]);
     for (let i = 1; i < upcoming.length; i += 1) {
       expect(upcoming[i].alertTime).toBeGreaterThanOrEqual(upcoming[i - 1].alertTime);
@@ -189,13 +212,13 @@ describe('upcomingAlerts', () => {
     expect(upcoming.every((a) => a.alertTime > 346)).toBe(true);
   });
 
-  it('uses the 05:30 demo start and produces a pull cue within five seconds', () => {
+  it('uses the 05:30 demo start and produces the next stack cue within five seconds', () => {
     const [next] = upcomingAlerts(rules, DEMO_START_SECONDS, { ...options, limit: 1 });
     expect(next).toMatchObject({
-      ruleId: 'builtin-pull',
+      ruleId: 'builtin-stack',
       alertTime: 335,
-      eventTime: 345,
-      lead: 10,
+      eventTime: 355,
+      lead: 20,
     });
   });
 
@@ -273,9 +296,10 @@ describe('schedule edge cases', () => {
   });
 
   it('filters invalid leads and uses the documented deterministic tie-breakers', () => {
-    expect(dueAlerts(rules, 40, { leadTimes: [20], tolerance: 0 })).toHaveLength(1);
-    expect(dueAlerts(rules, 41, { leadTimes: [20], tolerance: 0 })).toEqual([]);
-    expect(dueAlerts(rules, 40, { leadTimes: [Number.NaN, -1] })).toEqual([]);
+    const leadTarget = custom({ schedule: { start: 75, repeat: 0, offsets: [0] } });
+    expect(dueAlerts([leadTarget], 55, { leadTimes: [20], tolerance: 0 })).toHaveLength(1);
+    expect(dueAlerts([leadTarget], 56, { leadTimes: [20], tolerance: 0 })).toEqual([]);
+    expect(dueAlerts([leadTarget], 55, { leadTimes: [Number.NaN, -1] })).toEqual([]);
 
     const first = custom({
       id: 'custom-a',

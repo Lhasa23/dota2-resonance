@@ -232,12 +232,12 @@ describe('useMiniPlayer rendering', () => {
   it('renders regular next alerts plus event-time rows', async () => {
     const { pip } = await openPlayer({
       ...defaultProps,
-      clockSeconds: 350,
+      clockSeconds: 345,
       settings: { ...DEFAULT_ALERT_SETTINGS, alertAtEvent: true },
     });
     const doc = pip.doc;
-    expect(doc.getElementById('pip-next-title')?.textContent).toBe('拉野控兵线');
-    expect(doc.getElementById('pip-next-meta')?.textContent).toBe('提前 20 秒 · 05:55');
+    expect(doc.getElementById('pip-next-title')?.textContent).toBe('强化神符');
+    expect(doc.getElementById('pip-next-meta')?.textContent).toBe('提前 10 秒 · 05:50');
     const rows = Array.from(doc.querySelectorAll('.pip-row'));
     expect(rows).toHaveLength(3);
     expect(rows.some((row) => row.textContent?.includes('现在'))).toBe(true);

@@ -25,7 +25,7 @@ describe('alert diagnostics', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /手动计时/ }));
     fireEvent.click(screen.getByRole('button', { name: '校准时钟' }));
-    fireEvent.change(screen.getByLabelText(/当前游戏时间/), { target: { value: '00:07' } });
+    fireEvent.change(screen.getByLabelText(/当前游戏时间/), { target: { value: '01:02' } });
     fireEvent.click(screen.getByRole('button', { name: '同步时钟' }));
 
     const alertEvents = events.filter(
@@ -33,7 +33,7 @@ describe('alert diagnostics', () => {
     );
     expect(alertEvents.length).toBeGreaterThan(0);
     const alertEvent = alertEvents[alertEvents.length - 1];
-    expect(alertEvent.gameClock).toBe(7);
+    expect(alertEvent.gameClock).toBe(62);
     expect(alertEvent.hidden).toBe(false);
     expect(alertEvent.pipOpen).toBe(false);
     expect(alertEvent.channels).toMatchObject({
@@ -45,10 +45,10 @@ describe('alert diagnostics', () => {
       expect.arrayContaining([
         expect.objectContaining({
           title: '拉野控兵线',
-          lead: 10,
-          remaining: 8,
-          eventTime: 15,
-          alertTime: 5,
+          lead: 15,
+          remaining: 13,
+          eventTime: 75,
+          alertTime: 60,
         }),
       ]),
     );
